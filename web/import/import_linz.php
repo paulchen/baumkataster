@@ -19,34 +19,11 @@ function create_name($gattung, $art, $sorte, $name_deutsch) {
 	return $text;
 }
 
-function get_data_url($id) {
-	$url = "https://www.data.gv.at/katalog/api/3/action/package_show?id=$id";
-
-	$data = download_url($url);
-	if (!$data) {
-		return false;
-	}
-
-	$json = @json_decode($data, true);
-	if ($json == null || !isset($json['result']) || !isset($json['result']['resources']) || !is_array($json['result']['resources']) 
-			|| count($json['result']['resources']) == 0 || !isset($json['result']['resources'][0]['url'])) {
-		return false;
-	}
-	return $json['result']['resources'][0]['url'];
-}
-
 $columns = 'BAUM_ID,GATTUNG_ART,STAMMUMFANG,STAMMUMFANG_TXT,BAUMHOEHE,BAUMHOEHE_TXT,KRONENDURCHMESSER,KRONENDURCHMESSER_TXT,BAUMNUMMER,lon,lat,source,outdated';
 
-log_info("[Linz] Downloading metadata");
-$url = get_data_url('f660cf3f-afa9-4816-aafb-0098a36ca57d');
-if($url === false) {
-	$data = false;
-	log_info("[Linz] Error downloading metadata");
-}
-else {
-	log_info("[Linz] Downloading data from URL: $url");
-	$data = download_url($url);
-}
+$url = 'https://data.linz.gv.at/katalog/umwelt/baumkataster/Baumkataster.csv';
+log_info("[Linz] Downloading data from URL: $url");
+$data = download_url($url);
 if($data === false) {
 	$error = 1;
 	if($url !== false) {
