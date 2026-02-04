@@ -31,12 +31,10 @@ if($data === false) {
 	}
 }
 else {
-	$data = iconv('ISO-8859-1', 'UTF-8', $data);
-
 	log_info("[Linz] Parsing data");
 
 	$csv = new Csv();
-	$csv->separator = ',';
+	$csv->separator = ';';
 	$csv->parse_data($data);
 	unset($data);
 
@@ -54,29 +52,29 @@ else {
 		}
 
 		$new = array();
-		$new[] = $row[11] . $row[12]; // BAUM_ID
-		$new[] = create_name($row[2], $row[4], $row[5], $row[6]); // GATTUNG_ART
-		$new[] = $row[9]; // STAMMUMFANG
-		$new[] = $row[9] . ' cm'; // STAMMUMFANG_TXT
+		$new[] = $row[9] . $row[10]; // BAUM_ID
+		$new[] = create_name($row[1], $row[2], $row[3], $row[4]); // GATTUNG_ART
+		$new[] = $row[7]; // STAMMUMFANG
+		$new[] = $row[7] . ' cm'; // STAMMUMFANG_TXT
 		if (trim($row[7]) != '') {
-			$new[] = get_height_index($row[7]); // BAUMHOEHE
-			$new[] = $row[7] . ' m'; // BAUMHOEHE_TXT
+			$new[] = get_height_index($row[5]); // BAUMHOEHE
+			$new[] = $row[5] . ' m'; // BAUMHOEHE_TXT
 		}
 		else {
 			$new[] = '0'; // BAUMHOEHE
 			$new[] = ''; // BAUMHOEHE_TXT
 		}
-		if (trim($row[8]) != '') {
-			$new[] = get_treetop_diameter($row[8]); // KRONENDURCHMESSER
-			$new[] = $row[8] . ' m'; // KRONENDURCHMESSER_TXT
+		if (trim($row[6]) != '') {
+			$new[] = get_treetop_diameter($row[6]); // KRONENDURCHMESSER
+			$new[] = $row[6] . ' m'; // KRONENDURCHMESSER_TXT
 		}
 		else {
 			$new[] = '0'; // KRONENDURCHMESSER
 			$new[] = ''; // KRONENDURCHMESSER_TXT
 		}
-		$new[] = $row[1]; // BAUMNUMMER
-		$new[] = $row[13]; // lon
-		$new[] = $row[14]; // lat
+		$new[] = $row[13]; // BAUMNUMMER
+		$new[] = $row[11]; // lon
+		$new[] = $row[12]; // lat
 		$new[] = 'LINZ'; // source
 		$new[] = 0; // outdated
 
