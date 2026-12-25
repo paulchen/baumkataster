@@ -2,8 +2,8 @@
 
 ## Using the map
 
-Follow the [Android setup](../BaumkatasterWien/README.md). Tap **Karte öffnen**
-on a municipality card. The initial view fits the imported extent. A single
+Follow the [Android setup](../BaumkatasterWien/README.md). Tap a municipality card
+to open its map. The initial view fits the imported extent. A single
 point gets padding and cities without data get fallback bounds. The home
 button restores this view. Pan, pinch or use + and −. The crosshair requests a
 single foreground location fix. Approximate access is sufficient. Browsing
@@ -13,8 +13,8 @@ Use the layers button at the top right to change the background or see the
 height legend. Tap a group to zoom in, a tree to load its details, or an empty
 spot to clear the selection. Counts ending in + are lower bounds. Back closes
 the details first. The arrow at the top left returns to the city list.
-Rotation preserves the camera, selected background and tree. Remembering
-preferences across launches belongs to M6.
+Rotation preserves the camera, selected background and tree. The [M6 interface](android-ui.md)
+also remembers the last view across launches and offers a list of visible trees.
 
 ## Provider decision
 

@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 
 // MapLibre uses 512-pixel zooms. Level 15 corresponds to a 256-pixel XYZ level 16.
 internal const val TREE_ZOOM = 15.0
+@kotlinx.serialization.Serializable
 internal data class MapCamera(val latitude: Double, val longitude: Double, val zoom: Double)
 internal data class TreeSelection(val id: Long, val details: Load<TreeDetails> = Load.Loading)
 internal data class TreeMapState(
@@ -18,10 +19,17 @@ internal data class TreeMapState(
     val background: MapBackground = MapBackground.OSM,
     val markers: Load<List<TreeMarker>>? = null,
     val selection: TreeSelection? = null,
+    val refreshing: Boolean = false,
+    val cityFailure: Failure? = null,
 )
 
 // Scoped to the registry ViewModel. Keep SDK objects and permission requests in the view.
-internal class TreeMapStore(private val scope: CoroutineScope, private val registry: RegistryRepository) {
+internal class TreeMapStore(
+    private val scope: CoroutineScope,
+    private val registry: RegistryRepository,
+    private val preferences: MapPreferences? = null,
+    private val onCityRefreshed: (Municipality) -> Unit = {},
+) {
     private val current = MutableStateFlow<TreeMapState?>(null)
     val state = current.asStateFlow()
     var camera: MapCamera? = null
@@ -29,15 +37,30 @@ internal class TreeMapStore(private val scope: CoroutineScope, private val regis
     private var viewport: Viewport? = null
     private var markerJob: Job? = null
     private var detailJob: Job? = null
+    private var cityJob: Job? = null
 
     fun open(city: Municipality) {
         close()
-        current.value = TreeMapState(city)
+        val saved = preferences?.last
+        camera = saved?.takeIf { it.cityId == city.id }?.validCamera
+        current.value = TreeMapState(city, saved?.background ?: MapBackground.OSM)
+        save()
+    }
+
+    private fun save() {
+        val map = current.value ?: return
+        preferences?.last = SavedMap(map.city.id, map.background.name, camera)
+    }
+
+    fun reset() {
+        close()
+        preferences?.last = null
     }
 
     fun close() {
         markerJob?.cancel()
         detailJob?.cancel()
+        cityJob?.cancel()
         current.value = null
         camera = null
         viewport = null
@@ -45,6 +68,7 @@ internal class TreeMapStore(private val scope: CoroutineScope, private val regis
 
     fun background(value: MapBackground) {
         current.update { it?.copy(background = value) }
+        save()
     }
 
     fun moving() {
@@ -55,7 +79,11 @@ internal class TreeMapStore(private val scope: CoroutineScope, private val regis
     }
 
     fun idle(position: MapCamera, bounds: Viewport?) {
-        camera = position
+        if (current.value == null) return
+        if (camera != position) {
+            camera = position
+            save()
+        }
         if (position.zoom < TREE_ZOOM || bounds == null) {
             markerJob?.cancel()
             viewport = null
@@ -67,6 +95,27 @@ internal class TreeMapStore(private val scope: CoroutineScope, private val regis
     }
 
     fun retry() = viewport?.let(::request)
+
+    fun refreshCity() {
+        val id = current.value?.city?.id ?: return
+        cityJob?.cancel()
+        current.update { it?.copy(refreshing = true, cityFailure = null) }
+        cityJob = scope.launch {
+            val city = try {
+                registry.municipality(id).also {
+                    if (it.id != id) throw RegistryException(Failure.INVALID_DATA)
+                }
+            } catch (e: RegistryException) {
+                ensureActive()
+                current.update { it?.copy(refreshing = false, cityFailure = e.failure) }
+                return@launch
+            }
+            ensureActive()
+            onCityRefreshed(city)
+            current.update { it?.copy(city = city, refreshing = false) }
+            retry()
+        }
+    }
 
     private fun request(bounds: Viewport) {
         val cityId = current.value?.city?.id ?: return

@@ -1,7 +1,7 @@
-# Baumkataster Wien · Android
+# Baumkataster · Android
 
-Open this directory as its own Gradle project. Use **Karte öffnen** to browse the
-[interactive map](../docs/android-map.md) for a municipality. Switch between
+Open this directory as its own Gradle project. Choose a municipality to open its
+[interactive map](../docs/android-map.md). Switch between
 OpenStreetMap and four basemap.at backgrounds with the layers button. The separate PHP service and import job remain unchanged.
 
 ## Build and test
@@ -34,20 +34,19 @@ adb reverse tcp:8080 tcp:8080
 adb shell am start -n at.rueckgr.android.baumkatasterwien.debug/at.rueckgr.android.baumkatasterwien.MainActivity
 ```
 
-1. Check that the enabled cities appear. Tap a city to load its metadata.
-   A missing first import is shown as “Erster Import ausständig”. A failed
-   initial import also has no timestamp, so consult backend logs if it persists.
-2. Tap **Karte öffnen**, zoom to street level and tap a tree. Use the
-   layers button to switch backgrounds and the home button to reset the
-   camera. For a separate API check, tap **Beispielbaum laden** in the
-   expanded municipality card. The debug shortcut queries
-   a small central viewport and loads the first matching marker by server ID.
-   The count covers the entire viewport. The sample checks ID, city and
-   coordinates. See the [API contract](../docs/api.md).
-3. Rotate the device. Remove the tunnel with
-   `adb reverse --remove tcp:8080` and tap **Aktualisieren**. If an existing
+1. On first launch, choose a municipality. If its first import is still
+   pending, use the refresh button in the map footer to check again.
+2. Tap **+** in the footer to zoom to tree level. Tap a tree or choose
+   **Show list** (**Liste öffnen**) and select a row. Check the names,
+   numbers and measurements, then dismiss the sheet. No location access
+   is needed. The information button shows data sources and licences.
+3. Switch backgrounds, pan and relaunch the app. It should reopen the last
+   view. Go back to the picker and choose **Clear saved view** to reset it.
+   See [navigation, preferences and accessibility](../docs/android-ui.md).
+4. To check recovery, remove the tunnel with
+   `adb reverse --remove tcp:8080` and refresh the picker. If an existing
    connection is still open, force-stop and reopen the app. Expect an error.
-   Restore the tunnel and tap **Erneut versuchen**. Remove the tunnel when done.
+   Restore the tunnel and tap **Retry**. Remove the tunnel when done.
 
 To exercise all four routes on the host without an emulator, run
 
@@ -58,8 +57,8 @@ TEST_LOCAL_REGISTRY=true ./gradlew :app:testDebugUnitTest
 This also runs two optional tests against the debug URL. The HTTP test
 expects the four default municipalities, at least one completed import
 and a populated example viewport for each imported city. The Robolectric
-activity test opens a tree in Graz and recreates the activity, so it
-requires Graz data. Both tests are excluded from normal Gradle runs.
+activity test checks the four cities and recreates the activity with
+the source information open. Both tests are excluded from normal Gradle runs.
 
 ## Migration decisions
 
@@ -73,7 +72,7 @@ requires Graz data. Both tests are excluded from normal Gradle runs.
 - Minimum API 23 matches the manifest in the
   [MapLibre Native 12.3.0 AAR](https://repo.maven.apache.org/maven2/org/maplibre/gl/android-sdk/12.3.0/).
   This excludes API 15–22. Core library desugaring keeps date handling
-  available on API 23–25. Recheck the chosen map version in M5.
+  available on API 23–25. See the [map decisions](../docs/android-map.md).
 - The Compose launcher replaces the old map activity. Its Google Maps
   dependency, metadata and key resources were removed together. No key was
   revoked. M5 uses native map layers for tree markers.

@@ -1,4 +1,4 @@
-Remember location
-Remember map type
-About screen
-Improve loading and updating trees
+[x] Remember location — save the last map centre and zoom on the device.
+[x] Remember map type — restore the last supported background.
+[x] About screen — show municipal sources, map credits, notices and privacy information.
+[x] Improve loading and updating trees — cancel obsolete requests and offer retries in place.

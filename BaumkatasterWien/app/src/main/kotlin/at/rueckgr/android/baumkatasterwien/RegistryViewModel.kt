@@ -15,20 +15,20 @@ sealed interface Load<out T> {
     data class Error(val failure: Failure) : Load<Nothing>
 }
 
-data class Selection(
-    val id: String,
-    val metadata: Load<Municipality> = Load.Loading,
-    val sample: Load<Sample>? = null,
-)
+internal data class CityRequest(val id: String, val failure: Failure? = null)
 
-data class Sample(val count: Int, val marker: TreeMarker, val tree: TreeDetails)
-
-class RegistryViewModel(private val registry: RegistryRepository) : ViewModel() {
-    internal val map = TreeMapStore(viewModelScope, registry)
+internal class RegistryViewModel(
+    private val registry: RegistryRepository,
+    private val preferences: MapPreferences? = null,
+) : ViewModel() {
+    val map = TreeMapStore(viewModelScope, registry, preferences, ::updateCity)
     private val cities = MutableStateFlow<Load<List<Municipality>>>(Load.Loading)
     val municipalities = cities.asStateFlow()
-    private val selected = MutableStateFlow<Selection?>(null)
-    val selection = selected.asStateFlow()
+    private val request = MutableStateFlow<CityRequest?>(null)
+    val selection = request.asStateFlow()
+    private val remembered = MutableStateFlow(preferences?.last?.cityId)
+    val lastCity = remembered.asStateFlow()
+    private var restoreOnLoad = remembered.value != null
     private var listJob: Job? = null
     private var selectionJob: Job? = null
 
@@ -38,51 +38,64 @@ class RegistryViewModel(private val registry: RegistryRepository) : ViewModel() 
 
     fun refresh() {
         listJob?.cancel()
-        select(null)
+        selectionJob?.cancel()
+        request.value = null
         cities.value = Load.Loading
-        listJob = load(
-            fetch = { registry.municipalities().ifEmpty { null } },
-            publish = { cities.value = it },
-        )
-    }
-
-    fun select(id: String?) {
-        selectionJob?.cancel()
-        selected.value = id?.let { Selection(it) }
-        if (id == null) return
-        selectionJob = load(
-            fetch = { registry.municipality(id) },
-            publish = { selected.value = Selection(id, it) },
-        )
-    }
-
-    fun inspect(viewport: Viewport) {
-        val city = selected.value ?: return
-        if (city.metadata !is Load.Content) return
-        selectionJob?.cancel()
-        selected.value = city.copy(sample = Load.Loading)
-        selectionJob = load(
-            fetch = {
-                val markers = registry.markers(viewport)
-                val marker = markers.firstOrNull { it.municipalityId == city.id } ?: return@load null
-                val tree = registry.tree(marker.id)
-                if (tree.id != marker.id || tree.municipalityId != city.id ||
-                    tree.latitude != marker.latitude || tree.longitude != marker.longitude
-                ) throw RegistryException(Failure.INVALID_DATA)
-                Sample(markers.size, marker, tree)
-            },
-            publish = { selected.value = city.copy(sample = it) },
-        )
-    }
-
-    private fun <T : Any> load(fetch: suspend () -> T?, publish: (Load<T>) -> Unit) =
-        viewModelScope.launch {
+        listJob = viewModelScope.launch {
             val result = try {
-                fetch()?.let { Load.Content(it) } ?: Load.Empty
+                registry.municipalities()
             } catch (e: RegistryException) {
-                Load.Error(e.failure)
+                ensureActive()
+                cities.value = Load.Error(e.failure)
+                return@launch
             }
             ensureActive()
-            publish(result)
+            cities.value = if (result.isEmpty()) Load.Empty else Load.Content(result)
+            val previous = remembered.value ?: return@launch
+            val city = result.find { it.id == previous }
+            if (city == null) {
+                reset()
+                request.value = CityRequest(previous, Failure.MISSING)
+            } else if (restoreOnLoad) {
+                restoreOnLoad = false
+                map.open(city)
+            }
         }
+    }
+
+    fun select(id: String) {
+        selectionJob?.cancel()
+        request.value = CityRequest(id)
+        selectionJob = viewModelScope.launch {
+            val city = try {
+                registry.municipality(id)
+            } catch (e: RegistryException) {
+                ensureActive()
+                request.value = CityRequest(id, e.failure)
+                return@launch
+            }
+            ensureActive()
+            if (city.id != id) {
+                request.value = CityRequest(id, Failure.INVALID_DATA)
+                return@launch
+            }
+            request.value = null
+            updateCity(city)
+            remembered.value = id
+            map.open(city)
+        }
+    }
+
+    private fun updateCity(city: Municipality) {
+        val listed = (cities.value as? Load.Content)?.value ?: return
+        cities.value = Load.Content(listed.map { if (it.id == city.id) city else it })
+    }
+
+    fun reset() {
+        selectionJob?.cancel()
+        restoreOnLoad = false
+        remembered.value = null
+        request.value = null
+        map.reset()
+    }
 }

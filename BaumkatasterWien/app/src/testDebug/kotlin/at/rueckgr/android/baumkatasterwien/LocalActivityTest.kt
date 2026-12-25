@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ActivityScenario
@@ -16,24 +17,21 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w480dp-h960dp")
+@Config(sdk = [35], qualifiers = "de-rAT-w480dp-h960dp")
 class LocalActivityTest {
     @get:Rule val compose = createEmptyComposeRule()
 
-    @Test fun liveMunicipalitiesAndGrazTree() {
+    @Test fun liveMunicipalitiesAndCreditsSurviveRecreation() {
         ActivityScenario.launch(MainActivity::class.java).use { activity ->
             awaitText("Graz")
             for (city in listOf("Graz", "Innsbruck", "Linz", "Wien")) {
                 compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(city))
                 compose.onNodeWithText(city).assertIsDisplayed()
             }
-            compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Graz"))
-            compose.onNodeWithText("Graz").performClick()
-            awaitText("Beispielbaum laden")
-            compose.onNodeWithText("Beispielbaum laden").performClick()
-            awaitText("Baum-ID")
+            compose.onNodeWithContentDescription("Über die App").performClick()
+            awaitText("Datenquellen")
             activity.recreate()
-            awaitText("Baum-ID")
+            awaitText("Datenquellen")
         }
     }
 

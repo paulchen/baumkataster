@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.PointF
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -176,6 +177,21 @@ internal class MapController(private val store: TreeMapStore) : DefaultLifecycle
 
     fun center(latitude: Double, longitude: Double, zoom: Double = 16.0) {
         map?.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(latitude, longitude), zoom))
+    }
+
+    fun pan(dx: Float, dy: Float): Boolean {
+        val widget = view ?: return false
+        val ready = map ?: return false
+        val target = ready.projection.fromScreenLocation(
+            PointF(widget.width * (0.5f + dx * 0.4f), widget.height * (0.5f + dy * 0.4f))
+        )
+        ready.easeCamera(CameraUpdateFactory.newLatLng(target))
+        return true
+    }
+
+    fun zoomToTrees() {
+        val ready = map ?: return
+        ready.easeCamera(CameraUpdateFactory.zoomTo(maxOf(TREE_ZOOM, ready.cameraPosition.zoom + 1)))
     }
 
     fun zoom(delta: Double) {

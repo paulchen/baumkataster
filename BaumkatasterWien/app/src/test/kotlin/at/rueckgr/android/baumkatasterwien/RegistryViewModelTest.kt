@@ -1,6 +1,5 @@
 package at.rueckgr.android.baumkatasterwien
 
-import java.time.Instant
 import kotlinx.coroutines.*
 import kotlinx.coroutines.test.*
 import org.junit.After
@@ -13,19 +12,16 @@ class RegistryViewModelTest {
     private val a = Municipality("A", "A", measurementsEstimated = false)
     private val b = Municipality("B", "B", measurementsEstimated = true)
     private val bounds = Viewport(1.0, 2.0, 3.0, 4.0)
-    private val marker = TreeMarker(3000000000, "B", 2.0, 3.0)
+    private val prefs = object : MapPreferences {
+        override var last: SavedMap? = null
+    }
     private val fake = object : RegistryRepository {
         var list: suspend () -> List<Municipality> = { listOf(a, b) }
         var detail: suspend (String) -> Municipality = { b }
-        var markers = emptyList<TreeMarker>()
-        var requested: Long? = null
         override suspend fun municipalities() = list()
         override suspend fun municipality(id: String) = detail(id)
-        override suspend fun markers(viewport: Viewport) = markers
-        override suspend fun tree(id: Long): TreeDetails {
-            requested = id
-            return TreeDetails(id, "B", 2.0, 3.0, measurementsEstimated = true, updatedAt = Instant.EPOCH)
-        }
+        override suspend fun markers(viewport: Viewport) = emptyList<TreeMarker>()
+        override suspend fun tree(id: Long): TreeDetails = error("No tree selected")
     }
 
     @Before fun setup() = Dispatchers.setMain(StandardTestDispatcher())
@@ -57,31 +53,113 @@ class RegistryViewModelTest {
         runCurrent()
         model.select("B")
         advanceUntilIdle()
-        assertEquals(Selection("B", Load.Content(b)), model.selection.value)
+        assertEquals(b, model.map.state.value?.city)
         assertEquals(Load.Content(listOf(a, b)), model.municipalities.value)
     }
 
-    @Test fun detailFailureLeavesListUsableAndSampleUsesServerId() = runTest {
-        val model = RegistryViewModel(fake)
+    @Test fun missingCityLeavesPickerUsable() = runTest {
+        val model = RegistryViewModel(fake, prefs)
         fake.detail = { throw RegistryException(Failure.MISSING) }
         model.select("B")
         runCurrent()
-        assertEquals(Load.Error(Failure.MISSING), model.selection.value?.metadata)
+        assertEquals(Failure.MISSING, model.selection.value?.failure)
+        assertNull(model.map.state.value)
         assertEquals(Load.Content(listOf(a, b)), model.municipalities.value)
         fake.detail = { b }
         model.select("B")
         runCurrent()
-        model.inspect(bounds)
+        assertEquals(b, model.map.state.value?.city)
+    }
+
+    @Test fun restoresOnlyLastCameraAndResetClearsIt() = runTest {
+        val position = MapCamera(48.208, 16.373, 16.0)
+        val first = RegistryViewModel(fake, prefs)
         runCurrent()
-        assertEquals(Load.Empty, model.selection.value?.sample)
-        assertNull(fake.requested)
-        fake.markers = listOf(marker.copy(id = 1, municipalityId = "A"), marker)
-        model.inspect(bounds)
+        assertNull(first.map.state.value)
+        first.select("B")
         runCurrent()
-        assertEquals(marker.id, fake.requested)
-        val sample = model.selection.value?.sample as Load.Content
-        assertEquals(marker.id, sample.value.tree.id)
+        first.map.idle(position, bounds)
+        first.map.background(MapBackground.HYBRID)
+        first.map.close()
+        val second = RegistryViewModel(fake, prefs)
+        runCurrent()
+        assertEquals(position, second.map.camera)
+        assertEquals(MapBackground.HYBRID, second.map.state.value?.background)
+        assertEquals(b, second.map.state.value?.city)
+        second.map.close()
+        fake.detail = { a }
+        second.select("A")
+        runCurrent()
+        assertNull(second.map.camera)
+        assertEquals(SavedMap("A", "HYBRID"), prefs.last)
+        second.reset()
+        assertNull(prefs.last)
+        val fresh = RegistryViewModel(fake, prefs)
+        runCurrent()
+        assertNull(fresh.map.state.value)
+    }
+
+    @Test fun missingSavedCityAndInvalidPreferencesFallBackSafely() = runTest {
+        prefs.last = SavedMap("gone", "OSM")
+        val missing = RegistryViewModel(fake, prefs)
+        runCurrent()
+        assertNull(missing.map.state.value)
+        assertNull(prefs.last)
+        assertEquals(Failure.MISSING, missing.selection.value?.failure)
+        prefs.last = SavedMap("A", "obsolete", MapCamera(999.0, 0.0, -1.0))
+        val invalid = RegistryViewModel(fake, prefs)
+        runCurrent()
+        assertEquals(MapBackground.OSM, invalid.map.state.value?.background)
+        assertNull(invalid.map.camera)
+    }
+
+    @Test fun firstImportRefreshUpdatesPickerAndMapWithoutMovingCamera() = runTest {
+        val model = RegistryViewModel(fake, prefs)
+        runCurrent()
+        model.select(b.id)
+        runCurrent()
+        val camera = MapCamera(48.208, 16.373, TREE_ZOOM)
+        model.map.idle(camera, bounds)
+        fake.detail = { throw RegistryException(Failure.NETWORK) }
+        model.map.refreshCity()
+        advanceUntilIdle()
+        assertEquals(Failure.NETWORK, model.map.state.value?.cityFailure)
+        val imported = b.copy(lastSuccessfulImportAt = java.time.Instant.EPOCH)
+        fake.detail = { imported }
+        model.map.refreshCity()
+        advanceUntilIdle()
+        assertNull(model.map.state.value?.cityFailure)
+        assertEquals(imported, model.map.state.value?.city)
+        assertEquals(camera, model.map.camera)
+        assertEquals(Load.Content(listOf(a, imported)), model.municipalities.value)
+    }
+
+    @Test fun lateImportRefreshCannotChangeNewCity() = runTest {
+        val model = RegistryViewModel(fake, prefs)
+        runCurrent()
+        model.select(b.id)
+        runCurrent()
+        fake.detail = { withContext(NonCancellable) { delay(1000); b } }
+        model.map.refreshCity()
+        runCurrent()
+        model.map.close()
+        fake.detail = { a }
+        model.select(a.id)
+        advanceUntilIdle()
+        assertEquals(a, model.map.state.value?.city)
+        assertEquals(a.id, prefs.last?.cityId)
+    }
+
+    @Test fun offlineRestartDoesNotForgetSavedMap() = runTest {
+        prefs.last = SavedMap("B", "PHOTO")
+        fake.list = { throw RegistryException(Failure.NETWORK) }
+        val model = RegistryViewModel(fake, prefs)
+        runCurrent()
+        assertNull(model.map.state.value)
+        fake.list = { listOf(b) }
         model.refresh()
-        assertNull(model.selection.value)
+        runCurrent()
+        assertEquals(b, model.map.state.value?.city)
+        assertEquals(MapBackground.PHOTO, model.map.state.value?.background)
     }
 }

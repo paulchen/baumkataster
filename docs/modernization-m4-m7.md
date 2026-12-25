@@ -1,6 +1,6 @@
 # Baumkataster modernization · M4–M7
 
-**M4 and M5 implementation on the `modernization` branch.** See the [Android guide](../BaumkatasterWien/README.md) for the toolchain, build, smoke tests and release prerequisites. Keep the existing PHP service and its import job unchanged. The owner confirmed that the legacy Android app was never distributed.
+**M4 through M6 implementation on the `modernization` branch.** See the [Android guide](../BaumkatasterWien/README.md) for the toolchain, build, smoke tests and release prerequisites. Keep the existing PHP service and its import job unchanged. The owner confirmed that the legacy Android app was never distributed.
 
 | Milestone | Deliverable | Completion check |
 | --- | --- | --- |
@@ -208,13 +208,15 @@ See [M5 provider decisions, usage and verification](android-map.md) for the five
 
 **Goal** — Complete the user journeys and make the application usable across screen sizes, themes and accessibility settings.
 
-- [ ] **M6.1 · Finish navigation.** Build a Material 3 municipality picker and map controls. Use the selected city's extent to frame the map. Decide whether to retain “Baumkataster Wien” as the display name now that four cities are supported.
-- [ ] **M6.2 · Restore preferences.** Remember the last map viewport, municipality and supported style. Define first-launch, reset and fallback behaviour. Avoid storing a history of device locations. Cover recreation and process death.
-- [ ] **M6.3 · Build the tree detail sheet.** Display common and scientific names, municipality, tree number, planting year or supplied text, height, crown diameter and trunk circumference. Format metres and centimetres correctly. Handle exact, ranged, open-ended, estimated and unknown values. Preserve decimal precision and never render missing values as zero.
-- [ ] **M6.4 · Finish loading and error states.** Distinguish initial import, no trees, zoom required, unavailable city, removed tree, network failure and map-style failure. Provide recovery without losing the user's place. Ensure old data cannot appear as the newly selected city's results.
-- [ ] **M6.5 · Add About and source information.** Display municipal credits, licence information, source date and last successful import with distinct labels. Include map and imagery credits, third-party notices and privacy information. Keep required map attribution visible on the map.
-- [ ] **M6.6 · Polish and test accessibility.** Review light and dark themes, contrast, scalable text, touch targets, TalkBack, keyboard focus, landscape and larger screens. Provide an accessible way to inspect nearby trees. Use localized strings and locale-aware dates and measurements.
-- [ ] **M6.7 · Test complete journeys.** Add Compose UI tests for choosing a city, selecting a tree, handling missing fields, retrying after errors and restoring preferences. Check the original TODO list for remembered map state, map type, About and smoother tree loading.
+See the [M6 interface and verification notes](android-ui.md) for navigation, storage, accessibility, device checks and remaining release checks.
+
+- [x] **M6.1 · Finish navigation.** Build a Material 3 municipality picker and map controls. Use the selected city's extent to frame the map. Decide whether to retain “Baumkataster Wien” as the display name now that four cities are supported.
+- [x] **M6.2 · Restore preferences.** Remember the last map viewport, municipality and supported style. Define first-launch, reset and fallback behaviour. Avoid storing a history of device locations. Cover recreation and process death.
+- [x] **M6.3 · Build the tree detail sheet.** Display common and scientific names, municipality, tree number, planting year or supplied text, height, crown diameter and trunk circumference. Format metres and centimetres correctly. Handle exact, ranged, open-ended, estimated and unknown values. Preserve decimal precision and never render missing values as zero.
+- [x] **M6.4 · Finish loading and error states.** Distinguish initial import, no trees, zoom required, unavailable city, removed tree, network failure and map-style failure. Provide recovery without losing the user's place. Ensure old data cannot appear as the newly selected city's results.
+- [x] **M6.5 · Add About and source information.** Display municipal credits, licence information, source date and last successful import with distinct labels. Include map and imagery credits, third-party notices and privacy information. Keep required map attribution visible on the map.
+- [x] **M6.6 · Polish and test accessibility.** Review light and dark themes, contrast, scalable text, touch targets, TalkBack, keyboard focus, landscape and larger screens. Provide an accessible way to inspect nearby trees. Use localized strings and locale-aware dates and measurements.
+- [x] **M6.7 · Test complete journeys.** Add Compose UI tests for choosing a city, selecting a tree, handling missing fields, retrying after errors and restoring preferences. Check the original TODO list for remembered map state, map type, About and smoother tree loading.
 
 **Verify M6** — Starting with a fresh install and location denied, choose each municipality, zoom to a tree, open and dismiss its details, inspect data credits, restart and verify restored state. Repeat in dark mode and with large text. Record any deliberate differences from the legacy app.
 
@@ -257,4 +259,4 @@ Keep these items separate from the first release estimate. Check API changes, pr
 
 ## Suggested prompt for the next session
 
-> Continue Baumkataster modernization on the `modernization` branch. Read this M4–M7 checklist and the repository documentation. M1 through M3c are complete at `de48ba8`. Check the M4 implementation and verification notes in BaumkatasterWien/README.md. Read docs/android-map.md for M5 decisions and verification. Continue with M6.1. Preserve the application ID, the Kotlin API contract and the PHP service. Keep M5–M7 as separate milestones.
+> Continue Baumkataster modernization on the `modernization` branch. Read this M4–M7 checklist and the repository documentation. M1 through M3c are complete at `de48ba8`. Check the M4 implementation and verification notes in BaumkatasterWien/README.md. Read docs/android-map.md for M5 decisions and verification. Read docs/android-ui.md for M6 behaviour and verification. Continue with M7A. Preserve the application ID, the Kotlin API contract and the PHP service. Keep the release work separate from the Android milestones.
