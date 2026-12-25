@@ -9,3 +9,4 @@ build/
 /web/config.php
 /web/log/*.log
 /web/last_update
+backend/local.properties

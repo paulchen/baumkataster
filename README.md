@@ -12,7 +12,7 @@ and municipality metadata.
 | `compose.yaml`, `compose.local.yaml`, `deployment/` | Service definitions, local build override and database initialization |
 | `docs/foundation.md` | Development, schema and troubleshooting |
 | `docs/api.md` | API v1 examples, coordinate order and response fields |
-| `BaumkatasterWien/` | Existing Android app |
+| [`BaumkatasterWien/`](BaumkatasterWien/README.md) | Kotlin and Compose Android client, build and device setup |
 | `web/` | Existing PHP service and import scripts |
 
 ## Backend builds on GitHub

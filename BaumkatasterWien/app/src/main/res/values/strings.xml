@@ -1,4 +1,20 @@
 <resources>
-    <string name="app_name">BaumkatasterWien</string>
     <string name="title_activity_main">Baumkataster Wien</string>
+    <string name="municipalities">Gemeinden</string>
+    <string name="refresh">Aktualisieren</string>
+    <string name="retry">Erneut versuchen</string>
+    <string name="pending">Erster Import ausständig</string>
+    <string name="last_import">Letzter Import · %1$s</string>
+    <string name="source_date">Datenstand · %1$s</string>
+    <string name="inspect">Beispielbaum laden</string>
+    <string name="marker_count">Bäume im Ausschnitt · %1$d</string>
+    <string name="tree_id">Baum-ID · %1$d</string>
+    <string name="no_cities">Keine Gemeinden verfügbar.</string>
+    <string name="no_markers">Keine Bäume dieser Gemeinde im Ausschnitt.</string>
+    <string name="network_error">Keine Verbindung zum Baumkataster. Bitte Verbindung prüfen.</string>
+    <string name="data_error">Die Antwort konnte nicht gelesen werden.</string>
+    <string name="request_error">Die Anfrage ist ungültig.</string>
+    <string name="missing">Eintrag nicht mehr verfügbar. Bitte aktualisieren.</string>
+    <string name="zoom">Zu viele Bäume. Bitte einen kleineren Ausschnitt wählen.</string>
+    <string name="server_error">Der Dienst ist derzeit nicht verfügbar.</string>
 </resources>
