@@ -5,6 +5,8 @@
     <string name="retry">Erneut versuchen</string>
     <string name="pending">Erster Import ausständig</string>
     <string name="last_import">Letzter Import · %1$s</string>
+    <string name="unknown_tree">Unbekannter Baum</string>
+    <string name="show_tree_on_map">Auf Karte zeigen</string>
     <string name="tree_id">Baum-ID %1$d</string>
     <string name="no_cities">Keine Gemeinden verfügbar.</string>
     <string name="no_markers">Keine erfassten Bäume im Ausschnitt.</string>

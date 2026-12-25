@@ -59,6 +59,7 @@ class RegistryApiTest : PostgisTest() {
         assertThat(city.path("sourceDate").asString()).isEqualTo("2026-12-01")
         val markers = get(path).path("trees")
         assertThat(markers.size()).isEqualTo(2)
+        assertThat(markers.path(0).path("commonName").asString()).isEqualTo("Ahorn")
         val id = markers.path(0).path("id").asLong()
         assertThat(get("trees/$id").path("commonName").asString()).isEqualTo("Ahorn")
     }
@@ -163,8 +164,8 @@ class RegistryApiTest : PostgisTest() {
         assertThat(result).isEqualTo(json.readTree(
             """
             {"trees":[
-                {"id":1,"municipalityId":"WIEN","longitude":16.36,"latitude":48.2,"heightMinM":5.75,"heightMaxM":5.75},
-                {"id":2,"municipalityId":"WIEN","longitude":16.38,"latitude":48.22,"heightMinM":30,"heightMaxM":null}
+                {"id":1,"municipalityId":"WIEN","longitude":16.36,"latitude":48.2,"heightMinM":5.75,"heightMaxM":5.75,"commonName":null},
+                {"id":2,"municipalityId":"WIEN","longitude":16.38,"latitude":48.22,"heightMinM":30,"heightMaxM":null,"commonName":null}
             ]}
             """,
         ))

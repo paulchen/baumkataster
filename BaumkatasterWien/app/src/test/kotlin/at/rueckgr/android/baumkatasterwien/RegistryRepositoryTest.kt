@@ -56,7 +56,7 @@ class RegistryRepositoryTest {
         val fields = """"id":4294967297,"municipalityId":"WIEN","longitude":16.37,"latitude":48.21"""
         val zipped = Buffer()
         GzipSink(zipped).buffer().use {
-            it.writeUtf8("""{"trees":[{$fields,"heightMinM":5.75,"heightMaxM":null}]}""")
+            it.writeUtf8("""{"trees":[{$fields,"commonName":"Berg-Ahorn","heightMinM":5.75,"heightMaxM":null}]}""")
         }
         server.enqueue(MockResponse().setHeader("Content-Encoding", "gzip").setBody(zipped))
         val original = Locale.getDefault()
@@ -71,6 +71,7 @@ class RegistryRepositoryTest {
         assertEquals(listOf("16.369,48.207,16.377,48.211"), url.queryParameterValues("bbox"))
         assertEquals("5.75".toBigDecimal(), marker.heightMinM)
         assertNull(marker.heightMaxM)
+        assertEquals("Berg-Ahorn", marker.commonName)
         server.enqueue(MockResponse().setBody("""
             {$fields,"measurementsEstimated":true,"treeNumber":"007","updatedAt":"2026-01-01T00:00:00Z",
              "trunkCircumferenceCm":125.500000000000001,"plantingYearText":"ca. 1910"}

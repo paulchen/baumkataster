@@ -83,6 +83,12 @@ internal class MapController(private val store: TreeMapStore) : DefaultLifecycle
         val widget = MapView(context, options)
         view = widget
         widget.onCreate(null)
+        widget.addOnLayoutChangeListener { _, _, _, right, bottom, _, _, oldRight, oldBottom ->
+            // Revealing or dismissing the details changes the viewport without a camera gesture.
+            if (right != oldRight || bottom != oldBottom) widget.postOnAnimation {
+                if (view === widget) map?.let(::idle)
+            }
+        }
         widget.addOnDidFailLoadingMapListener {
             if (view === widget) {
                 failed = true
@@ -238,6 +244,12 @@ internal class MapController(private val store: TreeMapStore) : DefaultLifecycle
         if (cityZoom != null && target.cameraPosition.zoom + 0.01 >= cityZoom) {
             center((bounds.south + bounds.north) / 2, (bounds.west + bounds.east) / 2, TREE_ZOOM)
         } else target.moveCamera(frame)
+    }
+
+    fun showTree(tree: TreeDetails) {
+        manualMove()
+        // At level 18 MapLibre renders individual trees, including those previously clustered.
+        center(tree.latitude, tree.longitude, maxOf(18.0, store.camera?.zoom ?: TREE_ZOOM))
     }
 
     fun center(latitude: Double, longitude: Double, zoom: Double = 16.0) {

@@ -24,14 +24,19 @@ class RegistryScreenTest {
         measurementsEstimated = true, attribution = "Quelle Graz", license = "CC BY 4.0")
     private val fake = object : RegistryRepository {
         var offline = false
+        var detailCalls = 0
         var treeFailure: Failure? = null
         override suspend fun municipalities(): List<Municipality> {
             if (offline) throw RegistryException(Failure.NETWORK)
             return listOf(graz, Municipality("WIEN", "Wien", measurementsEstimated = false))
         }
         override suspend fun municipality(id: String) = municipalities().first { it.id == id }
-        override suspend fun markers(viewport: Viewport) = listOf(TreeMarker(123, graz.id, 15.44, 47.07))
+        override suspend fun markers(viewport: Viewport) = listOf(
+            TreeMarker(123, graz.id, 15.44, 47.07, commonName = "Ahorn"),
+            TreeMarker(124, graz.id, 15.441, 47.07),
+        )
         override suspend fun tree(id: Long): TreeDetails {
+            detailCalls++
             treeFailure?.let { throw RegistryException(it) }
             return TreeDetails(id, graz.id, 15.44, 47.07, treeNumber = "007",
                 commonName = "Ahorn", scientificName = "Acer", plantingYearText = "ca. 1910",
@@ -85,18 +90,41 @@ class RegistryScreenTest {
         compose.onNodeWithText("Graz").performClick()
         await("Liste öffnen")
         compose.onNodeWithText("Liste öffnen").performClick()
-        await("Baum-ID 123")
-        compose.onNodeWithText("Baum-ID 123").performClick()
+        await("Ahorn")
+        compose.onNodeWithText("Baum-ID 123").assertDoesNotExist()
+        compose.onNodeWithText("Unbekannter Baum").assertIsDisplayed()
+        assertEquals(0, fake.detailCalls)
+        compose.onNodeWithText("Ahorn").performClick()
         await("Erneut versuchen")
         compose.runOnIdle { fake.treeFailure = null }
         compose.onNodeWithText("Erneut versuchen").performClick()
-        await("Ahorn")
-        for (text in listOf("Ahorn", "Acer", "007", "ca. 1910", "Nicht angegeben", "Größenangaben sind Schätzwerte.")) {
+        await("Acer")
+        for (text in listOf("Baum-ID 123", "Acer", "007", "ca. 1910", "Nicht angegeben", "Größenangaben sind Schätzwerte.")) {
             compose.onNodeWithText(text).assertExists()
         }
         compose.onNodeWithContentDescription("Schließen").performClick()
         compose.onNodeWithText("Baumdetails").assertDoesNotExist()
+        compose.onNodeWithText("Ahorn").assertIsDisplayed()
+    }
+
+    @Test fun showOnMapKeepsTheSameDetailsOpenAndClosesTheList() {
+        val model = RegistryViewModel(fake)
+        model.map.idle(MapCamera(47.071, 15.441, 15.0), exampleBounds("GRAZ"))
+        compose.setContent { MaterialTheme { RegistryRoute(model) {} } }
+        await("Liste öffnen")
+        compose.onNodeWithText("Liste öffnen").performClick()
+        await("Ahorn")
+        compose.onNodeWithText("Ahorn").performClick()
+        await("Auf Karte zeigen")
+        compose.onNodeWithText("Auf Karte zeigen").performClick()
+        compose.onNodeWithText("Unbekannter Baum").assertDoesNotExist()
+        compose.onNodeWithText("Baumdetails").assertIsDisplayed()
         compose.onNodeWithText("Baum-ID 123").assertIsDisplayed()
+        assertEquals(1, fake.detailCalls)
+        compose.onNodeWithContentDescription("Schließen").performClick()
+        compose.onNodeWithContentDescription("Baumkarte").assertExists()
+        compose.onNodeWithText("Liste öffnen").assertIsDisplayed()
+        assertNull(model.map.state.value.selection)
     }
 
     @Test fun migratesM6CameraAndStyleThenResetReturnsToOverview() {

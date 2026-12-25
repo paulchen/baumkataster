@@ -27,6 +27,7 @@ class LocalRegistryTest {
                 val marker = markers.first { it.municipalityId == city.id }
                 val tree = api.tree(marker.id)
                 assertEquals(marker.id, tree.id)
+                assertEquals(tree.commonName, marker.commonName)
                 assertEquals(city.id, tree.municipalityId)
                 assertEquals(marker.longitude, tree.longitude, 0.0)
                 assertEquals(marker.latitude, tree.latitude, 0.0)

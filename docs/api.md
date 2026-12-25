@@ -46,11 +46,16 @@ sends latitude first, so swap the coordinates in each pair when migrating.
       "longitude": 16.373,
       "latitude": 48.208,
       "heightMinM": 11,
-      "heightMaxM": 15
+      "heightMaxM": 15,
+      "commonName": "Ahorn"
     }
   ]
 }
 ```
+
+Each marker includes the municipality’s common name for the tree in
+`commonName`, or `null` if unknown. Clients can list names without requesting
+individual tree details.
 
 An empty view returns `{"trees":[]}`. This can happen while the
 [initial import](imports.md#initial-import) is still running. A view above

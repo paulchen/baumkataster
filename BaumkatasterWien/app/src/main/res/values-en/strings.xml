@@ -5,6 +5,8 @@
     <string name="retry">Retry</string>
     <string name="pending">Awaiting first import</string>
     <string name="last_import">Last import · %1$s</string>
+    <string name="unknown_tree">Unknown tree</string>
+    <string name="show_tree_on_map">Show on map</string>
     <string name="tree_id">Tree ID %1$d</string>
     <string name="no_cities">No municipalities available.</string>
     <string name="no_markers">No registered trees in view.</string>

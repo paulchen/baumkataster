@@ -52,7 +52,9 @@ internal fun NearbyTrees(markers: List<TreeMarker>, center: MapCamera, select: (
                     ?: stringResource(R.string.unknown)
                 Surface(onClick = { select(tree) }, modifier = Modifier.fillMaxWidth()) {
                     ListItem(
-                        headlineContent = { Text(stringResource(R.string.tree_id, tree.id)) },
+                        headlineContent = {
+                            Text(tree.commonName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.unknown_tree))
+                        },
                         supportingContent = {
                             Text(stringResource(R.string.marker_description,
                                 stringResource(R.string.distance, format.format(row.metres)), height))

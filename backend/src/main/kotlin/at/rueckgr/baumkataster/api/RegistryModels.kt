@@ -15,6 +15,7 @@ data class TreeMarker(
     val latitude: Double,
     val heightMinM: BigDecimal?,
     val heightMaxM: BigDecimal?,
+    val commonName: String?,
 )
 
 data class TreeDetails(

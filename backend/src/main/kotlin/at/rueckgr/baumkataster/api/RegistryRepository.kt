@@ -19,7 +19,7 @@ class RegistryRepository(private val db: JdbcTemplate) {
         """
         SELECT * FROM (
             SELECT t.id, t.source_id, ST_X(t.location) AS longitude, ST_Y(t.location) AS latitude,
-                   t.height_min_m, t.height_max_m
+                   t.height_min_m, t.height_max_m, t.common_name
             FROM tree t JOIN data_source d ON d.id = t.source_id
             WHERE d.enabled AND ST_Intersects(t.location, ST_MakeEnvelope(?, ?, ?, ?, 4326))
             LIMIT ?
@@ -33,6 +33,7 @@ class RegistryRepository(private val db: JdbcTemplate) {
                 latitude = row.getDouble("latitude"),
                 heightMinM = row.getBigDecimal("height_min_m"),
                 heightMaxM = row.getBigDecimal("height_max_m"),
+                commonName = row.getString("common_name"),
             )
         },
         box.west, box.south, box.east, box.north, limit,

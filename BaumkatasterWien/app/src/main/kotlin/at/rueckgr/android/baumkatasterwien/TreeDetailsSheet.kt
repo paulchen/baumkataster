@@ -7,7 +7,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
@@ -19,15 +21,19 @@ internal fun TreeDetailsSheet(
     city: Municipality?,
     background: MapBackground,
     retry: () -> Unit,
+    focused: Boolean,
+    showOnMap: (TreeDetails) -> Unit,
     dismiss: () -> Unit,
 ) {
     ModalBottomSheet(
         onDismissRequest = dismiss,
+        scrimColor = if (focused) Color.Transparent else BottomSheetDefaults.ScrimColor,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface,
         dragHandle = null,
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).navigationBarsPadding()) {
+        val size = if (focused) Modifier.fillMaxHeight(0.5f) else Modifier
+        Column(size.fillMaxWidth().padding(horizontal = 20.dp).navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.tree_details), Modifier.weight(1f).semantics { heading() },
                     style = MaterialTheme.typography.titleLarge)
@@ -44,6 +50,17 @@ internal fun TreeDetailsSheet(
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
                     is Load.Content -> {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.tree_id, result.value.id), Modifier.weight(1f),
+                                color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
+                            if (!focused) {
+                                TextButton(onClick = { showOnMap(result.value) }) {
+                                    Icon(painterResource(R.drawable.ic_map), null)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(stringResource(R.string.show_tree_on_map))
+                                }
+                            }
+                        }
                         TreeFields(result.value, city?.name ?: result.value.municipalityId)
                         city?.attribution?.let { LabeledValue(R.string.source, it) }
                         city?.license?.let { LabeledValue(R.string.licence, it) }
@@ -77,8 +94,6 @@ private fun TreeFields(tree: TreeDetails, city: String) {
         R.string.crown_diameter to measurement(tree.crownDiameterMinM, tree.crownDiameterMaxM, "m", locale),
         R.string.trunk_circumference to measurement(tree.trunkCircumferenceCm, tree.trunkCircumferenceCm, "cm", locale),
     )
-    Text(stringResource(R.string.tree_id, tree.id), color = MaterialTheme.colorScheme.primary,
-        style = MaterialTheme.typography.titleMedium)
     val columnWidth = 148.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(16.dp),

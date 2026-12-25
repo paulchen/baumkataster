@@ -30,8 +30,12 @@ so a delayed fix cannot interrupt browsing.
    for the list icon beside the count.
 3. The list includes individual trees from every source in the current view,
    even those grouped into clusters on the map. Distances are measured from
-   the map centre. Select a row to open the same details as a marker. Back
-   dismisses details, then returns from the list to the map.
+   the map centre. Each row shows the common name, or **Unknown tree** if
+   missing. Select a row to open details, including the tree ID. Closing
+   details returns to the list.
+   Choose **Show on map** (**Auf Karte zeigen**) to leave the list and centre
+   the highlighted tree above its open details. The map zooms in far enough
+   to separate clusters. Closing details now returns to the centred map.
 4. Tree details use the tree's municipality ID to look up its name, source
    and licence. If metadata is unavailable, the ID is still shown. The
    information button opens About with all municipal credits, maps and
@@ -41,7 +45,7 @@ so a delayed fix cannot interrupt browsing.
 
 Use Tab and Enter to navigate controls. When the map has focus, arrow keys
 pan it. The map also exposes four directional accessibility actions. The
-list gives each tree a focusable row with its ID, distance and height.
+list gives each tree a focusable row with its common name, distance and height.
 Controls, status messages and labels support German and English. Source
 names and supplied planting descriptions retain the municipality's wording.
 

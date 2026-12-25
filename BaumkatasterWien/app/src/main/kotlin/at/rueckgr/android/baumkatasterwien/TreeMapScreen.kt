@@ -51,6 +51,8 @@ internal fun TreeMapScreen(
     mapContent: @Composable (MapController) -> Unit,
 ) {
     var showList by rememberSaveable { mutableStateOf(false) }
+    var showSelectedTree by rememberSaveable(state.selection?.marker?.id) { mutableStateOf(false) }
+    val focused = showSelectedTree && state.selection != null
     val location = store.location
     val locate = rememberLocate(controller, location)
     val back: () -> Unit = {
@@ -59,9 +61,11 @@ internal fun TreeMapScreen(
     BackHandler(enabled = state.selection != null || showList, onBack = back)
     LaunchedEffect(cities) { controller.showMunicipalities(cities) }
     LaunchedEffect(state.background) { controller.background(state.background) }
-    LaunchedEffect(state.markers) {
+    LaunchedEffect(state.markers, focused) {
         if (state.markers == Load.Empty || state.markers is Load.Error) showList = false
+        // Keep the selected marker visible while the closer viewport loads.
         val trees = (state.markers as? Load.Content)?.value
+            ?: state.selection?.marker?.takeIf { focused }?.let { listOf(it) }
         controller.render(trees?.let { withContext(Dispatchers.Default) { treeFeatures(it) } })
     }
     LaunchedEffect(state.selection) {
@@ -69,8 +73,9 @@ internal fun TreeMapScreen(
     }
 
     Surface(Modifier.fillMaxSize()) {
-        Column(Modifier.safeDrawingPadding()) {
-            Row(
+        // Reserve the bottom half for details. The camera target stays centred in the visible map.
+        Column(Modifier.wrapContentHeight(Alignment.Top).fillMaxHeight(if (focused) 0.5f else 1f).safeDrawingPadding()) {
+            if (!focused) Row(
                 Modifier.fillMaxWidth().padding(end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -111,7 +116,7 @@ internal fun TreeMapScreen(
                 ) { mapContent(controller) }
                 if (inList) {
                     NearbyTrees(rows, center, store::select)
-                } else {
+                } else if (!focused) {
                     if (controller.loading || state.markers == Load.Loading) {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
@@ -131,7 +136,7 @@ internal fun TreeMapScreen(
                     MapNotices(controller, state.background, location, locate, chooseCity)
                 }
             }
-            MapFooter(state, store, showList, {
+            if (!focused) MapFooter(state, store, showList, {
                 location.cancel()
                 showList = !showList
             }, controller::zoomToTrees, chooseCity)
@@ -139,7 +144,15 @@ internal fun TreeMapScreen(
     }
     state.selection?.let { selection ->
         val city = cities.find { it.id == selection.marker.municipalityId }
-        TreeDetailsSheet(selection, city, state.background, store::retrySelection) { store.select(null) }
+        TreeDetailsSheet(
+            selection, city, state.background, store::retrySelection, focused,
+            showOnMap = { tree ->
+                showList = false
+                showSelectedTree = true
+                controller.showTree(tree)
+            },
+            dismiss = { store.select(null) },
+        )
     }
 }
 
