@@ -55,6 +55,16 @@ internal fun treeFeatures(markers: List<TreeMarker>): FeatureCollection =
         }
     })
 
+internal fun cityFeatures(cities: List<Municipality>): FeatureCollection =
+    FeatureCollection.fromFeatures(cities.mapNotNull { city ->
+        val bounds = city.extent ?: return@mapNotNull null
+        val center = Point.fromLngLat((bounds.west + bounds.east) / 2, (bounds.south + bounds.north) / 2)
+        Feature.fromGeometry(center).apply {
+            addStringProperty("cityId", city.id)
+            addStringProperty("icon", "city-${city.id}")
+        }
+    })
+
 internal val clusterLabels = listOf(2, 3, 4, 5, 6, 7, 8, 9, 10, 25, 50, 100, 250, 500, 1000)
 
 // Labels for the base map are baked into the raster tiles. Local cluster images
@@ -72,12 +82,15 @@ internal fun MapBackground.styleJson(): String {
           "version":8,
           "sources":{
             $sources,
+            "municipalities":{"type":"geojson","data":{"type":"FeatureCollection","features":[]}},
             "trees":{"type":"geojson","data":{"type":"FeatureCollection","features":[]},
                      "cluster":true,"clusterRadius":26,"clusterMaxZoom":17}
           },
           "layers":[
             {"id":"paper","type":"background","paint":{"background-color":"#e7eae3"}},
             $layers,
+            {"id":"cities","type":"symbol","source":"municipalities","maxzoom":$TREE_ZOOM,
+             "layout":{"icon-image":["get","icon"],"icon-allow-overlap":true,"icon-ignore-placement":true}},
             {"id":"tree","type":"circle","source":"trees","filter":["!has","point_count"],
              "paint":{"circle-radius":6,"circle-color":["get","color"],
                       "circle-stroke-width":1.5,"circle-stroke-color":"#ffffff"}},

@@ -20,6 +20,7 @@ class TreeMapStoreTest {
         override suspend fun municipalities() = listOf(city)
         override suspend fun municipality(id: String) = city
         var respond: suspend (Viewport) -> List<TreeMarker> = { listOf(marker) }
+        var origin = city.id
         var missing = false
         override suspend fun markers(viewport: Viewport): List<TreeMarker> {
             requests.add(viewport)
@@ -29,13 +30,12 @@ class TreeMapStoreTest {
             details.add(id)
             if (missing) throw RegistryException(Failure.MISSING)
             if (id == 1L) withContext(NonCancellable) { delay(1000) }
-            return TreeDetails(id, city.id, a.west, a.south, measurementsEstimated = false, updatedAt = Instant.EPOCH)
+            return TreeDetails(id, origin, a.west, a.south, measurementsEstimated = false, updatedAt = Instant.EPOCH)
         }
     }
 
     @Test fun debounceZoomAndCancellation() = runTest {
         val store = TreeMapStore(this, registry)
-        store.open(city)
         store.idle(camera.copy(zoom = TREE_ZOOM - 0.1), a)
         advanceUntilIdle()
         assertTrue(requests.isEmpty())
@@ -48,78 +48,91 @@ class TreeMapStoreTest {
         advanceUntilIdle()
         assertEquals(listOf(b), requests)
         store.idle(camera, null)
-        assertNull(store.state.value!!.markers)
+        assertNull(store.state.value.markers)
     }
 
-    @Test fun lateResponsesAndDifferentCitiesAreDiscarded() = runTest {
+    @Test fun lateResponsesAreDiscardedAndAllMunicipalitiesRemainVisible() = runTest {
+        val other = marker.copy(id = 42, municipalityId = "GRAZ")
         registry.respond = {
             if (it == a) withContext(NonCancellable) { delay(1000); emptyList() }
-            else listOf(marker, marker.copy(municipalityId = "GRAZ"))
+            else listOf(marker, other)
         }
         val store = TreeMapStore(this, registry)
-        store.open(city)
         store.idle(camera, a)
         advanceTimeBy(300)
         store.moving()
         store.idle(camera, b)
         advanceUntilIdle()
         assertEquals(listOf(a, b), requests)
-        assertEquals(Load.Content(listOf(marker)), store.state.value!!.markers)
-        store.open(city.copy(id = "GRAZ"))
-        assertNull(store.state.value!!.markers)
-        assertNull(store.camera)
+        assertEquals(Load.Content(listOf(marker, other)), store.state.value.markers)
+        assertEquals(2, treeFeatures(listOf(marker, other)).features()!!.size)
+        store.select(other)
+        advanceUntilIdle()
+        assertEquals(Load.Error(Failure.INVALID_DATA), store.state.value.selection!!.details)
+        registry.origin = "GRAZ"
+        store.retrySelection()
+        advanceUntilIdle()
+        val tree = (store.state.value.selection!!.details as Load.Content).value
+        assertEquals(other.municipalityId, tree.municipalityId)
+        assertEquals(other.id, tree.id)
+    }
+
+    @Test fun overviewLabelsUseRealExtentsAndSkipPendingImports() {
+        val imported = city.copy(extent = Extent(16.0, 48.0, 16.4, 48.8))
+        val label = cityFeatures(listOf(imported, city.copy(id = "GRAZ"))).features()!!.single()
+        assertEquals("WIEN", label.getStringProperty("cityId"))
+        val point = label.geometry() as org.maplibre.geojson.Point
+        assertEquals(16.2, point.longitude(), 0.00001)
+        assertEquals(48.4, point.latitude(), 0.00001)
     }
 
     @Test fun oversizedViewportAndRetry() = runTest {
         val store = TreeMapStore(this, registry)
-        store.open(city)
         registry.respond = { throw RegistryException(Failure.TOO_MANY) }
         store.idle(camera, a)
         advanceUntilIdle()
-        assertEquals(Load.Error(Failure.TOO_MANY), store.state.value!!.markers)
+        assertEquals(Load.Error(Failure.TOO_MANY), store.state.value.markers)
         registry.respond = { throw RegistryException(Failure.NETWORK) }
         store.idle(camera, b)
         advanceUntilIdle()
-        assertEquals(Load.Error(Failure.NETWORK), store.state.value!!.markers)
+        assertEquals(Load.Error(Failure.NETWORK), store.state.value.markers)
         registry.respond = { emptyList() }
         store.retry()
         advanceUntilIdle()
-        assertEquals(Load.Empty, store.state.value!!.markers)
+        assertEquals(Load.Empty, store.state.value.markers)
     }
 
     @Test fun selectionSurvivesStyleAndViewportChangesWithoutExtraDetailCall() = runTest {
         val store = TreeMapStore(this, registry)
-        store.open(city)
         store.idle(camera, a)
         advanceUntilIdle()
-        store.select(1L)
+        store.select(marker.copy(id = 1L))
         runCurrent()
-        store.select(marker.id)
-        store.select(marker.id)
+        store.select(marker)
+        store.select(marker)
         store.background(MapBackground.HYBRID)
         advanceUntilIdle()
         assertEquals(listOf(a), requests)
         store.idle(camera, b)
         advanceUntilIdle()
         assertEquals(listOf(1L, marker.id), details)
-        val state = store.state.value!!
+        val state = store.state.value
         assertEquals(MapBackground.HYBRID, state.background)
         assertEquals(marker.id, (state.selection!!.details as Load.Content).value.id)
-        store.close()
-        assertNull(store.state.value)
+        store.reset()
+        assertNull(store.state.value.selection)
     }
 
     @Test fun missingTreeRefreshesMarkersOnce() = runTest {
         val store = TreeMapStore(this, registry)
-        store.open(city)
         store.idle(camera, a)
         advanceUntilIdle()
         registry.missing = true
         registry.respond = { emptyList() }
-        store.select(marker.id)
+        store.select(marker)
         advanceUntilIdle()
-        assertEquals(Load.Error(Failure.MISSING), store.state.value!!.selection!!.details)
-        assertEquals(Load.Empty, store.state.value!!.markers)
+        assertEquals(Load.Error(Failure.MISSING), store.state.value.selection!!.details)
+        assertEquals(Load.Empty, store.state.value.markers)
         assertEquals(2, requests.size)
         assertEquals(listOf(marker.id), details)
     }
@@ -161,8 +174,8 @@ class TreeMapStoreTest {
         for (style in MapBackground.entries) {
             val json = Json.parseToJsonElement(style.styleJson()).jsonObject
             val layers = json.getValue("layers").jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.content }
-            assertEquals(style.tiles.map { it.name }, layers.drop(1).dropLast(3))
-            assertEquals(listOf("tree", "groups", "selected"), layers.takeLast(3))
+            assertEquals(style.tiles.map { it.name }, layers.drop(1).dropLast(4))
+            assertEquals(listOf("cities", "tree", "groups", "selected"), layers.takeLast(4))
             for (tile in style.tiles) {
                 val template = json.getValue("sources").jsonObject.getValue(tile.name)
                     .jsonObject.getValue("tiles").jsonArray.first().jsonPrimitive.content

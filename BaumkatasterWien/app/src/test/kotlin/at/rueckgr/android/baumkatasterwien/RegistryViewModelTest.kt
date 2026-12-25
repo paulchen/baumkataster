@@ -13,13 +13,13 @@ class RegistryViewModelTest {
     private val b = Municipality("B", "B", measurementsEstimated = true)
     private val bounds = Viewport(1.0, 2.0, 3.0, 4.0)
     private val prefs = object : MapPreferences {
+        override var permissionRequested = false
         override var last: SavedMap? = null
     }
     private val fake = object : RegistryRepository {
         var list: suspend () -> List<Municipality> = { listOf(a, b) }
-        var detail: suspend (String) -> Municipality = { b }
         override suspend fun municipalities() = list()
-        override suspend fun municipality(id: String) = detail(id)
+        override suspend fun municipality(id: String): Municipality = error("No city selection required")
         override suspend fun markers(viewport: Viewport) = emptyList<TreeMarker>()
         override suspend fun tree(id: Long): TreeDetails = error("No tree selected")
     }
@@ -44,122 +44,93 @@ class RegistryViewModelTest {
         assertEquals(Load.Empty, model.municipalities.value)
     }
 
-    @Test fun lateSelectionCannotOverwriteNewCity() = runTest {
-        fake.detail = { id ->
-            if (id == "A") withContext(NonCancellable) { delay(1000); a } else b
-        }
-        val model = RegistryViewModel(fake)
-        model.select("A")
-        runCurrent()
-        model.select("B")
-        advanceUntilIdle()
-        assertEquals(b, model.map.state.value?.city)
-        assertEquals(Load.Content(listOf(a, b)), model.municipalities.value)
-    }
-
-    @Test fun missingCityLeavesPickerUsable() = runTest {
-        val model = RegistryViewModel(fake, prefs)
-        fake.detail = { throw RegistryException(Failure.MISSING) }
-        model.select("B")
-        runCurrent()
-        assertEquals(Failure.MISSING, model.selection.value?.failure)
-        assertNull(model.map.state.value)
-        assertEquals(Load.Content(listOf(a, b)), model.municipalities.value)
-        fake.detail = { b }
-        model.select("B")
-        runCurrent()
-        assertEquals(b, model.map.state.value?.city)
-    }
-
-    @Test fun restoresOnlyLastCameraAndResetClearsIt() = runTest {
-        val position = MapCamera(48.208, 16.373, 16.0)
-        val first = RegistryViewModel(fake, prefs)
-        runCurrent()
-        assertNull(first.map.state.value)
-        first.select("B")
-        runCurrent()
-        first.map.idle(position, bounds)
-        first.map.background(MapBackground.HYBRID)
-        first.map.close()
-        val second = RegistryViewModel(fake, prefs)
-        runCurrent()
-        assertEquals(position, second.map.camera)
-        assertEquals(MapBackground.HYBRID, second.map.state.value?.background)
-        assertEquals(b, second.map.state.value?.city)
-        second.map.close()
-        fake.detail = { a }
-        second.select("A")
-        runCurrent()
-        assertNull(second.map.camera)
-        assertEquals(SavedMap("A", "HYBRID"), prefs.last)
-        second.reset()
-        assertNull(prefs.last)
-        val fresh = RegistryViewModel(fake, prefs)
-        runCurrent()
-        assertNull(fresh.map.state.value)
-    }
-
-    @Test fun missingSavedCityAndInvalidPreferencesFallBackSafely() = runTest {
-        prefs.last = SavedMap("gone", "OSM")
-        val missing = RegistryViewModel(fake, prefs)
-        runCurrent()
-        assertNull(missing.map.state.value)
-        assertNull(prefs.last)
-        assertEquals(Failure.MISSING, missing.selection.value?.failure)
-        prefs.last = SavedMap("A", "obsolete", MapCamera(999.0, 0.0, -1.0))
-        val invalid = RegistryViewModel(fake, prefs)
-        runCurrent()
-        assertEquals(MapBackground.OSM, invalid.map.state.value?.background)
-        assertNull(invalid.map.camera)
-    }
-
-    @Test fun firstImportRefreshUpdatesPickerAndMapWithoutMovingCamera() = runTest {
-        val model = RegistryViewModel(fake, prefs)
-        runCurrent()
-        model.select(b.id)
-        runCurrent()
-        val camera = MapCamera(48.208, 16.373, TREE_ZOOM)
-        model.map.idle(camera, bounds)
-        fake.detail = { throw RegistryException(Failure.NETWORK) }
-        model.map.refreshCity()
-        advanceUntilIdle()
-        assertEquals(Failure.NETWORK, model.map.state.value?.cityFailure)
-        val imported = b.copy(lastSuccessfulImportAt = java.time.Instant.EPOCH)
-        fake.detail = { imported }
-        model.map.refreshCity()
-        advanceUntilIdle()
-        assertNull(model.map.state.value?.cityFailure)
-        assertEquals(imported, model.map.state.value?.city)
-        assertEquals(camera, model.map.camera)
-        assertEquals(Load.Content(listOf(a, imported)), model.municipalities.value)
-    }
-
-    @Test fun lateImportRefreshCannotChangeNewCity() = runTest {
-        val model = RegistryViewModel(fake, prefs)
-        runCurrent()
-        model.select(b.id)
-        runCurrent()
-        fake.detail = { withContext(NonCancellable) { delay(1000); b } }
-        model.map.refreshCity()
-        runCurrent()
-        model.map.close()
-        fake.detail = { a }
-        model.select(a.id)
-        advanceUntilIdle()
-        assertEquals(a, model.map.state.value?.city)
-        assertEquals(a.id, prefs.last?.cityId)
-    }
-
-    @Test fun offlineRestartDoesNotForgetSavedMap() = runTest {
-        prefs.last = SavedMap("B", "PHOTO")
+    @Test fun mapRestoresBeforeMetadataAndWorksAfterFailure() = runTest {
+        val camera = MapCamera(48.208, 16.373, 16.0)
+        prefs.last = SavedMap("HYBRID", camera)
         fake.list = { throw RegistryException(Failure.NETWORK) }
         val model = RegistryViewModel(fake, prefs)
-        runCurrent()
-        assertNull(model.map.state.value)
-        fake.list = { listOf(b) }
+        assertEquals(camera, model.map.camera)
+        assertEquals(MapBackground.HYBRID, model.map.state.value.background)
+        model.map.idle(camera, bounds)
+        advanceUntilIdle()
+        assertEquals(Load.Error(Failure.NETWORK), model.municipalities.value)
+        assertEquals(Load.Empty, model.map.state.value.markers)
+        fake.list = { listOf(a) }
         model.refresh()
-        runCurrent()
-        assertEquals(b, model.map.state.value?.city)
-        assertEquals(MapBackground.PHOTO, model.map.state.value?.background)
+        advanceUntilIdle()
+        assertEquals(camera, model.map.camera)
+        assertEquals(Load.Content(listOf(a)), model.municipalities.value)
+    }
+
+    @Test fun resetRestoresOverviewAndKeepsPermissionHistory() = runTest {
+        val model = RegistryViewModel(fake, prefs)
+        prefs.permissionRequested = true
+        model.map.background(MapBackground.HYBRID)
+        model.map.idle(MapCamera(47.0, 16.0, 17.0), bounds)
+        assertEquals("HYBRID", prefs.last?.style)
+        model.map.reset()
+        assertEquals(MapBackground.OSM, model.map.state.value.background)
+        assertNull(model.map.camera)
+        assertNull(prefs.last)
+        assertTrue(prefs.permissionRequested)
+    }
+
+    @Test fun overviewFitsAgainOnRestartAndInvalidSettingsAreIgnored() = runTest {
+        prefs.last = SavedMap("obsolete", MapCamera(999.0, 0.0, -1.0))
+        val map = RegistryViewModel(fake, prefs).map
+        assertEquals(MapBackground.OSM, map.state.value.background)
+        assertNull(map.camera)
+        map.background(MapBackground.PHOTO)
+        map.idle(MapCamera(47.0, 14.0, 4.7), bounds, overview = true)
+        assertEquals(SavedMap("PHOTO"), prefs.last)
+        map.idle(MapCamera(47.0, 14.0, 4.7), bounds)
+        assertEquals(4.7, prefs.last!!.validCamera!!.zoom, 0.01)
+    }
+
+    @Test fun denialIsRememberedAndManualRequestCanAskAgain() {
+        val first = MapLocation(prefs)
+        assertTrue(first.begin(granted = false, automatic = true))
+        first.permission(false)
+        assertEquals(LocationPhase.DENIED, first.phase)
+        val next = MapLocation(prefs)
+        assertFalse(next.begin(granted = false, automatic = true))
+        assertEquals(LocationPhase.IDLE, next.phase)
+        assertTrue(next.begin(granted = false, automatic = false))
+        next.permission(true)
+        assertEquals(LocationPhase.LOCATING, next.phase)
+    }
+
+    @Test fun denialBeforePreferenceMigrationSkipsAutomaticPrompt() {
+        val location = MapLocation(prefs)
+        assertFalse(location.begin(granted = false, automatic = true, previouslyDenied = true))
+        assertEquals(LocationPhase.IDLE, location.phase)
+        assertTrue(prefs.permissionRequested)
+    }
+
+    @Test fun grantedLocationMovesOnlyOncePerLaunchAndManualMovementWins() {
+        var moves = 0
+        val first = MapLocation(prefs)
+        assertFalse(first.begin(granted = true, automatic = true))
+        first.finish(LocationPhase.IDLE) { moves++ }
+        first.begin(granted = true, automatic = true)
+        assertEquals(LocationPhase.IDLE, first.phase)
+        val next = MapLocation(prefs)
+        next.begin(granted = true, automatic = true)
+        assertEquals(LocationPhase.LOCATING, next.phase)
+        next.cancel()
+        next.finish(LocationPhase.IDLE) { moves++ }
+        assertEquals(1, moves)
+    }
+
+    @Test fun failuresKeepSavedCameraAndAllowRetry() = runTest {
+        val camera = MapCamera(47.0, 15.0, 15.0)
+        prefs.last = SavedMap("OSM", camera)
+        val store = RegistryViewModel(fake, prefs).map
+        for (error in listOf(LocationPhase.DISABLED, LocationPhase.UNAVAILABLE, LocationPhase.DENIED)) {
+            store.location.begin(granted = true, automatic = false)
+            store.location.finish(error) { fail("Unexpected camera change") }
+            assertEquals(error, store.location.phase)
+            assertEquals(camera, store.camera)
+        }
     }
 }

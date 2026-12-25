@@ -23,7 +23,7 @@
     <string name="map_close">Schließen</string>
     <string name="map_plus">Vergrößern</string>
     <string name="map_minus">Verkleinern</string>
-    <string name="map_home">Gemeinde zentrieren</string>
+    <string name="map_home">Ganz Österreich anzeigen</string>
     <string name="map_location">Mein Standort</string>
     <string name="location_denied">Standortzugriff abgelehnt. Die Karte bleibt nutzbar.</string>
     <string name="location_disabled">Standortdienste sind ausgeschaltet.</string>

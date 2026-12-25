@@ -2,17 +2,22 @@
 
 ## Using the map
 
-Follow the [Android setup](../BaumkatasterWien/README.md). Tap a municipality card
-to open its map. The initial view fits the imported extent. A single
-point gets padding and cities without data get fallback bounds. The home
-button restores this view. Pan, pinch or use + and −. The crosshair requests a
-single foreground location fix. Approximate access is sufficient. Browsing
-does not require permission or enabled location services.
+Follow the [Android setup](../BaumkatasterWien/README.md). The map opens on
+Austria or the last saved view, then tries to locate the user once with
+foreground permission. Home restores the country overview. The crosshair
+requests another fix. Pan, pinch or use + and − to browse without location.
+
+Zoomed out, the map shows a selectable label at the centre of each imported
+municipality's extent. Labels are rendered locally. Tap a label to frame the
+municipality or choose one from the picker using the map icon. Tap the label
+again at city scale to zoom to tree level. A single point gets padding and
+cities without data get fallback bounds in the picker. These are navigation shortcuts. The camera determines
+which trees are visible.
 
 Use the layers button at the top right to change the background or see the
 height legend. Tap a group to zoom in, a tree to load its details, or an empty
 spot to clear the selection. Counts ending in + are lower bounds. Back closes
-the details first. The arrow at the top left returns to the city list.
+the details first.
 Rotation preserves the camera, selected background and tree. The [M6 interface](android-ui.md)
 also remembers the last view across launches and offers a list of visible trees.
 
@@ -77,16 +82,17 @@ Identical bounds are skipped. Movement cancels pending calls and cancelled
 jobs cannot publish stale results. A 422 response prompts the user to zoom
 in before client-side clustering can begin.
 
-MapLibre clusters visible points through level 17. The server can return
-trees from multiple jurisdictions, so the app keeps the selected city's
-markers. IDs travel in GeoJSON as strings and convert back to Kotlin Long
-on selection. Height classes use 5 m and 15 m inclusive upper bounds, the
+MapLibre clusters visible points through level 17. At level 15, tree markers
+replace the municipality labels. Rendering, clustering, counts and the list
+use every tree returned for the viewport. The app checks each detail response
+against the marker's server ID and municipality ID. IDs travel in GeoJSON as
+strings and convert back to Kotlin Long on selection. Height classes use 5 m and 15 m inclusive upper bounds, the
 midpoint of closed ranges, a supplied bound for open ranges, and grey for
 unknown values. Selecting a tree performs one detail lookup without moving
 the camera. A missing tree triggers one marker refresh. A background change
 rebuilds the raster and tree layers from the existing data.
 
-## Validation
+## M5 validation
 
 Tested in the working tree based on `5cb8d22`. Debug assembly, lint and
 unsigned release packaging with a placeholder HTTPS URL succeeded. All
@@ -107,7 +113,7 @@ Maps key or background location permission.
   previous HTTP connection to expire and panned again. After the error,
   restoring the tunnel and tapping retry loaded 348 markers in place.
 - Unit tests cover duplicate bounds, cancelled and late requests, empty
-  results, oversized views, disappearing trees, city filtering, exact IDs,
+  results, oversized views, disappearing trees, mixed sources, exact IDs,
   a synthetic 5,000-point collection, thresholds and style layer order.
   Run the [Android checks](../BaumkatasterWien/README.md#build-and-test)
   and optionally the local integration tests.

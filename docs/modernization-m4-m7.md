@@ -220,6 +220,21 @@ See the [M6 interface and verification notes](android-ui.md) for navigation, sto
 
 **Verify M6** — Starting with a fresh install and location denied, choose each municipality, zoom to a tree, open and dismiss its details, inspect data credits, restart and verify restored state. Repeat in dark mode and with large text. Record any deliberate differences from the legacy app.
 
+### M6 follow-up · Open directly on the map
+
+The [map-first flow](android-ui.md) supersedes the original picker-first
+navigation and saved municipality in M6.1 and M6.2.
+
+- [x] Start with Austria or the previous view. Offer a single automatic
+  permission request and attempt one foreground fix per cold launch when
+  granted. Keep the camera in place on denial or failure.
+- [x] Keep the municipality picker and add overview labels for navigation.
+  Home returns to Austria. Retain the camera and style across launches.
+- [x] Show all trees in the viewport. Resolve detail provenance from the
+  marker and its municipality. Keep the map usable during metadata failures.
+- [x] Cover mixed sources, migration, location handling and navigation in
+  tests. Record emulator results in the Android interface guide.
+
 ## M7 · Production release and migration
 
 **Goal** — Deploy the Kotlin service and release the Android update with a tested recovery plan. Keep legacy users served throughout the transition.

@@ -7,21 +7,18 @@
     <string name="last_import">Last import · %1$s</string>
     <string name="tree_id">Tree ID %1$d</string>
     <string name="no_cities">No municipalities available.</string>
-    <string name="no_markers">No trees from this municipality in view.</string>
+    <string name="no_markers">No registered trees in view.</string>
     <string name="network_error">Cannot reach the tree registry. Check your connection.</string>
     <string name="data_error">Cannot read the response.</string>
     <string name="request_error">Invalid request.</string>
-    <string name="city_missing">This municipality is no longer available. Choose another one.</string>
     <string name="tree_missing">This tree is no longer available.</string>
     <string name="zoom">Too many trees. Zoom in to see them.</string>
     <string name="server_error">The service is temporarily unavailable.</string>
     <string name="map_reset">Clear saved view</string>
-    <string name="map_reset_message">This removes the saved municipality, map area and style from this device.</string>
+    <string name="map_reset_message">Return to the Austria overview and clear the saved map area and style?</string>
     <string name="reset_confirm">Clear</string>
     <string name="cancel">Cancel</string>
-    <string name="open_city">Open %1$s</string>
-    <string name="last_city">Last opened</string>
-    <string name="loading_city">Loading municipality…</string>
+    <string name="open_city">Zoom to %1$s</string>
     <string name="about">About the app</string>
     <string name="about_title">About Baumkataster</string>
     <string name="version">Version %1$s</string>
@@ -35,7 +32,7 @@
     <string name="osm_details">Street map · OpenStreetMap contributors, ODbL 1.0</string>
     <string name="basemap_details">Street map, aerial imagery, labels and terrain. Hybrid combines aerial imagery with labels.</string>
     <string name="privacy">Privacy</string>
-    <string name="privacy_details">This app remembers the last municipality, style and map area on this device. You can clear the saved view in the municipality picker. The app keeps no location history. It caches map tiles and responses locally.\n\nThe registry receives the map area and selected IDs. OpenStreetMap or basemap.at receives your IP address and requests for map tiles. These requests may reveal the area you are viewing.\n\nWith your permission, the location button checks your position once per tap. You can browse without granting location access.</string>
+    <string name="privacy_details">This app remembers the last map area and style on this device. You can clear the saved view in the municipality picker. The app keeps no location history. It caches map tiles and responses locally.\n\nThe registry receives the map area and selected IDs. OpenStreetMap or basemap.at receives your IP address and requests for map tiles. These requests may reveal the area you are viewing.\n\nWith permission, the app checks your location once on launch and when you tap the location button. The app remembers whether it has already asked for permission. You can browse without granting access.</string>
     <string name="libraries">Open-source software</string>
     <string name="library_apache">AndroidX, Jetpack Compose, Material 3, Kotlin, kotlinx.coroutines, kotlinx.serialization, OkHttp, Okio, Retrofit, Gson and MapLibre GeoJSON/Turf · Apache 2.0</string>
     <string name="native_notice">MapLibre Native · BSD</string>
@@ -59,11 +56,12 @@
     <string name="show_list">Show list</string>
     <string name="show_map">Show map</string>
     <string name="map_styles">Map style and legend · %1$s</string>
-    <string name="map_description">Map of %1$s</string>
+    <string name="map_description">Tree map</string>
     <string name="move_north">Pan north</string>
     <string name="move_south">Pan south</string>
     <string name="move_west">Pan west</string>
     <string name="move_east">Pan east</string>
     <string name="zoom_action">Zoom in to see trees</string>
     <string name="distance">%1$s m</string>
+    <string name="choose_from_empty">Municipalities</string>
 </resources>

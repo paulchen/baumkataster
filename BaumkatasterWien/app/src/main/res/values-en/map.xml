@@ -23,7 +23,7 @@
     <string name="map_close">Close</string>
     <string name="map_plus">Zoom in</string>
     <string name="map_minus">Zoom out</string>
-    <string name="map_home">Center on municipality</string>
+    <string name="map_home">Show all of Austria</string>
     <string name="map_location">My location</string>
     <string name="location_denied">Location access denied. You can still browse the map.</string>
     <string name="location_disabled">Location services are off.</string>

@@ -31,7 +31,7 @@ internal fun nearby(markers: List<TreeMarker>, center: MapCamera): List<NearbyTr
 }
 
 @Composable
-internal fun NearbyTrees(markers: List<TreeMarker>, center: MapCamera, select: (Long) -> Unit) {
+internal fun NearbyTrees(markers: List<TreeMarker>, center: MapCamera, select: (TreeMarker) -> Unit) {
     val sorted by produceState<List<NearbyTree>?>(null, markers, center) {
         value = withContext(Dispatchers.Default) { nearby(markers, center) }
     }
@@ -50,7 +50,7 @@ internal fun NearbyTrees(markers: List<TreeMarker>, center: MapCamera, select: (
                 val tree = row.tree
                 val height = measurement(tree.heightMinM, tree.heightMaxM, "m", locale)
                     ?: stringResource(R.string.unknown)
-                Surface(onClick = { select(tree.id) }, modifier = Modifier.fillMaxWidth()) {
+                Surface(onClick = { select(tree) }, modifier = Modifier.fillMaxWidth()) {
                     ListItem(
                         headlineContent = { Text(stringResource(R.string.tree_id, tree.id)) },
                         supportingContent = {

@@ -49,19 +49,18 @@ class RegistryScreenTest {
     @Test
     @OptIn(ExperimentalTestApi::class)
     @Config(qualifiers = "en-rUS-w420dp-h840dp")
-    fun unavailableCityFallsBackToKeyboardAccessiblePicker() {
-        val prefs = object : MapPreferences {
-            override var last: SavedMap? = SavedMap("gone", "OSM")
-        }
-        val model = RegistryViewModel(fake, prefs)
+    fun keyboardPickerOpensOverMapAndClosesOnSelection() {
+        val model = RegistryViewModel(fake)
         compose.setContent { MaterialTheme { RegistryRoute(model) {} } }
-        compose.onNodeWithText("This municipality is no longer available.", substring = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Tree map").assertExists()
+        compose.onNodeWithText("Graz").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Choose a municipality").performClick()
         compose.onNodeWithText("Graz")
             .performSemanticsAction(SemanticsActions.RequestFocus)
             .performKeyInput { pressKey(Key.Enter) }
-        compose.onNodeWithContentDescription("Map of Graz").assertExists()
+        compose.onNodeWithContentDescription("Tree map").assertExists()
         compose.onNodeWithContentDescription("Zoom in to see trees").assertHasClickAction()
-        assertEquals(graz.id, prefs.last?.cityId)
+        compose.onNodeWithText("Graz").assertDoesNotExist()
     }
 
     @Test fun connectionErrorRetryThenInspectTree() {
@@ -78,6 +77,7 @@ class RegistryScreenTest {
                 }
             }
         }
+        compose.onNodeWithContentDescription("Gemeinde wählen").performClick()
         compose.onNodeWithText("Keine Verbindung", substring = true).assertIsDisplayed()
         compose.runOnIdle { fake.offline = false }
         compose.onNodeWithText("Erneut versuchen").performClick()
@@ -99,25 +99,47 @@ class RegistryScreenTest {
         compose.onNodeWithText("Baum-ID 123").assertIsDisplayed()
     }
 
-    @Test fun relaunchRestoresCameraAndStyleThenResetReturnsToPicker() {
+    @Test fun migratesM6CameraAndStyleThenResetReturnsToOverview() {
         val storage = ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("test-map", 0)
         val prefs = LocalMapPreferences(storage)
         val camera = MapCamera(47.07, 15.44, 16.0)
-        val original = RegistryViewModel(fake, prefs)
-        original.select(graz.id)
-        original.map.idle(camera, exampleBounds("GRAZ"))
-        original.map.background(MapBackground.HYBRID)
-        original.map.close()
+        storage.edit().putString("lastMap", """
+            {"cityId":"GRAZ","style":"HYBRID","camera":{"latitude":47.07,"longitude":15.44,"zoom":16.0}}
+        """.trimIndent()).apply()
         val restored = RegistryViewModel(fake, LocalMapPreferences(storage))
         compose.setContent { MaterialTheme { RegistryRoute(restored) {} } }
         await("basemap.at · Hybrid")
         assertEquals(camera, restored.map.camera)
-        compose.onNodeWithContentDescription("Zurück").performClick()
+        compose.onNodeWithContentDescription("Gemeinde wählen").performClick()
         compose.onNodeWithText("Gespeicherte Ansicht löschen").performClick()
         compose.onNodeWithText("Löschen").performClick()
         compose.waitForIdle()
         assertNull(prefs.last)
-        compose.onNodeWithText("Gemeinde wählen").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Baumkarte").assertExists()
+    }
+
+    @Test fun deniedLocationKeepsCameraAndOffersPicker() {
+        val model = RegistryViewModel(fake)
+        val camera = MapCamera(48.2, 16.3, 10.0)
+        model.map.idle(camera, null)
+        model.map.location.begin(granted = false, automatic = true)
+        model.map.location.permission(false)
+        compose.setContent { MaterialTheme { RegistryRoute(model) {} } }
+        compose.onNodeWithText("Standortzugriff abgelehnt", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Gemeinde wählen").performClick()
+        compose.onNodeWithText("Graz").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Zurück").performClick()
+        assertEquals(camera, model.map.camera)
+    }
+
+    @Test fun detailsRemainUsableWhenMetadataIsUnavailable() {
+        fake.offline = true
+        val model = RegistryViewModel(fake)
+        compose.setContent { MaterialTheme { RegistryRoute(model) {} } }
+        compose.runOnIdle { model.map.select(TreeMarker(123, graz.id, 15.44, 47.07)) }
+        await("Ahorn")
+        compose.onNodeWithText("GRAZ").assertExists()
+        compose.onNodeWithText("Quelle Graz").assertDoesNotExist()
     }
 
     @Test fun aboutShowsMunicipalCreditsAndMissingSourceDate() {
@@ -129,6 +151,6 @@ class RegistryScreenTest {
             compose.onAllNodesWithText(text).onFirst().assertExists()
         }
         compose.onNodeWithContentDescription("Zurück").performClick()
-        compose.onNodeWithText("Gemeinde wählen").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Baumkarte").assertExists()
     }
 }

@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun TreeDetailsSheet(
     selection: TreeSelection,
-    city: Municipality,
+    city: Municipality?,
     background: MapBackground,
     retry: () -> Unit,
     dismiss: () -> Unit,
@@ -43,7 +43,11 @@ internal fun TreeDetailsSheet(
                         Text(stringResource(R.string.tree_loading))
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
-                    is Load.Content -> TreeFields(result.value, city.name)
+                    is Load.Content -> {
+                        TreeFields(result.value, city?.name ?: result.value.municipalityId)
+                        city?.attribution?.let { LabeledValue(R.string.source, it) }
+                        city?.license?.let { LabeledValue(R.string.licence, it) }
+                    }
                     is Load.Error -> {
                         Text(stringResource(result.failure.message(R.string.tree_missing)),
                             color = MaterialTheme.colorScheme.error)

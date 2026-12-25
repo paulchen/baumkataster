@@ -6,8 +6,10 @@ import android.content.Context
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.location.Location
 import android.location.LocationManager
+import android.location.LocationRequest
 import android.os.Build
 import android.os.CancellationSignal
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
@@ -19,54 +21,88 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
-@Composable
-internal fun rememberLocate(
-    controller: MapController,
-    notify: (Int) -> Unit,
-): () -> Unit {
-    val context = LocalContext.current
-    var requesting by remember { mutableStateOf(false) }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        if (it.values.any { granted -> granted }) requesting = true else notify(R.string.location_denied)
+internal enum class LocationPhase {
+    START, ASKING, LOCATING, IDLE, DENIED, DISABLED, UNAVAILABLE
+}
+
+// Retained with the map across rotation. Only the prompt history persists across launches.
+internal class MapLocation(private val preferences: MapPreferences?) {
+    var phase by mutableStateOf(LocationPhase.START)
+        private set
+
+    fun begin(granted: Boolean, automatic: Boolean, previouslyDenied: Boolean = false): Boolean {
+        if (automatic && phase != LocationPhase.START) return false
+        if (phase == LocationPhase.ASKING || phase == LocationPhase.LOCATING) return false
+        phase = when {
+            granted -> LocationPhase.LOCATING
+            automatic && (previouslyDenied || preferences?.permissionRequested == true) -> LocationPhase.IDLE
+            else -> LocationPhase.ASKING
+        }
+        if (preferences?.permissionRequested == false) preferences.permissionRequested = true
+        return phase == LocationPhase.ASKING
     }
-    LifecycleStartEffect(Unit) {
-        onStopOrDispose {
-            if (requesting) notify(0)
-            requesting = false
+
+    fun permission(granted: Boolean) {
+        if (phase == LocationPhase.ASKING) phase = if (granted) LocationPhase.LOCATING else LocationPhase.DENIED
+    }
+
+    fun finish(result: LocationPhase, move: () -> Unit = {}) {
+        if (phase != LocationPhase.LOCATING) return
+        phase = result
+        if (result == LocationPhase.IDLE) move()
+    }
+
+    fun cancel() {
+        phase = LocationPhase.IDLE
+    }
+}
+
+@Composable
+internal fun rememberLocate(controller: MapController, location: MapLocation): () -> Unit {
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        location.permission(it.values.any { granted -> granted })
+    }
+    fun begin(automatic: Boolean) {
+        val granted = context.checkSelfPermission(ACCESS_COARSE_LOCATION) == PERMISSION_GRANTED
+        // An older version may have requested access before we recorded prompt history.
+        val denied = activity?.shouldShowRequestPermissionRationale(ACCESS_COARSE_LOCATION) == true
+        if (location.begin(granted, automatic, denied)) {
+            permission.launch(arrayOf(ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION))
         }
     }
-    if (requesting) {
-        LaunchedEffect(Unit) {
+
+    LifecycleStartEffect(controller.ready) {
+        if (controller.ready) begin(automatic = true)
+        onStopOrDispose {
+            if (location.phase == LocationPhase.LOCATING) location.cancel()
+        }
+    }
+    if (controller.ready && location.phase == LocationPhase.LOCATING) {
+        LaunchedEffect(controller) {
             val manager = context.getSystemService(LocationManager::class.java)
             try {
                 if (!LocationManagerCompat.isLocationEnabled(manager)) {
-                    notify(R.string.location_disabled)
+                    location.finish(LocationPhase.DISABLED)
                 } else {
-                    notify(R.string.location_loading)
                     val point = withTimeoutOrNull(15_000) { locate(context, manager) }
-                    if (point == null) notify(R.string.location_unavailable)
-                    else {
-                        notify(0)
+                    if (point == null) location.finish(LocationPhase.UNAVAILABLE)
+                    else location.finish(LocationPhase.IDLE) {
                         controller.center(point.latitude, point.longitude)
                     }
                 }
             } catch (_: SecurityException) {
-                notify(R.string.location_denied)
+                location.finish(LocationPhase.DENIED)
             } catch (_: IllegalArgumentException) {
-                notify(R.string.location_unavailable)
-            } finally {
-                requesting = false
+                location.finish(LocationPhase.UNAVAILABLE)
             }
         }
     }
-    return {
-        if (context.checkSelfPermission(ACCESS_COARSE_LOCATION) == PERMISSION_GRANTED) {
-            requesting = true
-        } else permission.launch(arrayOf(ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION))
-    }
+    return { begin(automatic = false) }
 }
 
-private suspend fun locate(context: Context, manager: LocationManager): Location? {
+internal suspend fun locate(context: Context, manager: LocationManager): Location? {
     val precise = context.checkSelfPermission(ACCESS_FINE_LOCATION) == PERMISSION_GRANTED
     val enabled = manager.getProviders(true)
     val provider = when {
@@ -78,8 +114,13 @@ private suspend fun locate(context: Context, manager: LocationManager): Location
     return suspendCancellableCoroutine { continuation ->
         val signal = CancellationSignal()
         continuation.invokeOnCancellation { signal.cancel() }
-        LocationManagerCompat.getCurrentLocation(manager, provider, signal, ContextCompat.getMainExecutor(context)) {
-            continuation.resume(it)
+        val executor = ContextCompat.getMainExecutor(context)
+        if (Build.VERSION.SDK_INT >= 31 && precise) {
+            // A balanced fused request may never activate GPS without a network provider.
+            val request = LocationRequest.Builder(0).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build()
+            manager.getCurrentLocation(provider, request, signal, executor) { continuation.resume(it) }
+        } else {
+            LocationManagerCompat.getCurrentLocation(manager, provider, signal, executor) { continuation.resume(it) }
         }
     }
 }

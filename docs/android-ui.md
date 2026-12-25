@@ -4,24 +4,40 @@ The launcher name is **Baumkataster** for all four municipalities. The release
 ID remains `at.rueckgr.android.baumkatasterwien`. For the development build,
 see the [Android guide](../BaumkatasterWien/README.md).
 
+## Start on the map
+
+The map opens immediately, even while the municipality list is loading. A
+fresh install shows Austria on OpenStreetMap. A cold launch restores the last
+view and background first. If the user grants foreground location access, the
+app tries once to centre on a fix at tree level. Approximate access is
+accepted. The app asks automatically only once. The location button can
+request access again. Returning from the background or rotating the screen
+does not start another automatic lookup.
+
+A denial, disabled services or a 15-second timeout leaves the camera in place
+and offers a link to the municipality picker. The location button also lets
+the user retry. Moving the map or choosing a destination cancels the lookup,
+so a delayed fix cannot interrupt browsing.
+
 ## Find a tree without location access
 
-1. Choose Graz, Innsbruck, Linz or Wien. The first map fits the municipality's
-   imported extent. Home returns to that extent. Only the location button
-   requests a foreground fix. You can decline and continue browsing.
+1. Tap a municipality label on the overview or open the picker using the map
+   icon at the top left. Selecting a municipality fits its extent. Dismissing
+   the picker preserves the view. Home fits Austria again.
 2. Pan to an area and tap the **+** beside the zoom prompt. The side controls
    adjust zoom one step at a time. At street level, tap a tree or choose
    **Show list** (**Liste öffnen**). With large text or a narrow window, look
    for the list icon beside the count.
-3. The list includes individual trees within the current view, even those
-   grouped into clusters on the map. Distances are measured from the map
-   centre. Select a row to open the same details as a marker. Back dismisses
-   details, returns from the list to the map, then returns to the picker.
-4. Use the information button on either screen for city credits and licences,
-   maps and imagery, privacy and library notices. The active city comes first.
-   The source date is the dataset's calendar date. The last successful import
-   is a separate timestamp displayed in the device time zone. The map and
-   the open detail sheet retain the provider link.
+3. The list includes individual trees from every source in the current view,
+   even those grouped into clusters on the map. Distances are measured from
+   the map centre. Select a row to open the same details as a marker. Back
+   dismisses details, then returns from the list to the map.
+4. Tree details use the tree's municipality ID to look up its name, source
+   and licence. If metadata is unavailable, the ID is still shown. The
+   information button opens About with all municipal credits, maps and
+   imagery, privacy and library notices. The source date is the dataset's
+   calendar date. The last successful import is a separate timestamp displayed
+   in the device time zone. The map and detail sheet retain the provider link.
 
 Use Tab and Enter to navigate controls. When the map has focus, arrow keys
 pan it. The map also exposes four directional accessibility actions. The
@@ -31,20 +47,19 @@ names and supplied planting descriptions retain the municipality's wording.
 
 ## What the app remembers
 
-- First launch shows the city picker. The initial background is OpenStreetMap.
-  After the municipality list loads on restart, the app opens the last enabled
-  city at the saved centre, zoom and [background](android-map.md). Switching
-  city retains the background and fits the new extent.
+- The app saves the last camera and [background](android-map.md) independently
+  of any municipality. Existing M6 records keep their camera and style. The
+  old city ID is ignored. The country overview fits the available screen
+  again on launch.
 - One record in private preferences replaces the previous view. It can cover
   the area of a location fix. The app keeps no sequence of fixes or past views.
   Backup rules exclude the preference file from cloud and device transfer.
   Rotation retains the current selection. Cold launch reloads the view without
   reopening a tree.
-- **Clear saved view** in the picker requires confirmation and clears the
-  city, camera and style. Tile and HTTP caches are separate. A missing city
-  returns to the picker, an invalid camera falls back to the extent and an
-  unknown style falls back to OpenStreetMap. A temporary registry failure
-  preserves the saved view for retry.
+- **Clear saved view** in the picker requires confirmation, restores
+  OpenStreetMap and fits Austria. It keeps the permission prompt history,
+  tile cache and HTTP cache. An invalid camera falls back to Austria and an
+  unknown style falls back to OpenStreetMap.
 
 ## Data and recovery
 
@@ -55,8 +70,8 @@ Height and crown diameter use metres, trunk circumference uses centimetres.
 The sheet distinguishes exact values, ranges, single bounds and estimates.
 See the [API contract](api.md) for field definitions.
 
-A pending first import has its own refresh action. Once the import completes,
-refresh updates the map, picker and credits. Empty views, zoom limits and
+The picker shows pending imports. Refresh there to update municipality
+labels, extents and credits. Empty views, zoom limits and
 connection errors have separate messages. Retry keeps the camera in place.
 A missing tree refreshes the markers once. A tile failure offers a separate
 style retry. Changing cities cancels pending requests and discards late results.
@@ -65,7 +80,31 @@ Bundled notices include the Apache 2.0 text and the licences from
 [MapLibre Native 12.3.0](https://github.com/maplibre/maplibre-native/blob/android-v12.3.0/LICENSE.md)
 and [MapLibre Gestures 0.0.4](https://github.com/maplibre/maplibre-gestures-android/blob/0.0.4/LICENSE.md).
 
-## Verification · 2026-12-25
+## Map-first verification · 2026-12-26
+
+Tested locally from the working tree based on `497f2e5`.
+
+- All 35 default tests passed in a separate build. All 37 passed with the
+  two local registry tests enabled. Coverage includes delayed fixes,
+  permission history, migration of M6 preferences, metadata failure,
+  mixed-municipality marker responses and mismatched tree details.
+- Debug assembly and unsigned release packaging with a placeholder HTTPS
+  URL passed. Lint reported zero errors and the same 23 warnings as M6.
+- A fresh installation on the API 37 emulator showed all four municipality
+  labels. Denying location left Austria in view with a picker link. A cold
+  launch restored the Wien camera without another prompt. Home returned to
+  Austria. Selecting Innsbruck and tapping its label brought up tree-level
+  data. The detail sheet showed the municipality's own source and licence.
+- Precise simulated fixes centred on Graz with 131 trees and Salzburg with
+  no trees in view. The Salzburg shortcut opened the picker. Counts depend
+  on the local import and device viewport.
+- With approximate access alone, the emulator had no enabled network
+  provider and returned no fix before timeout. The view stayed in place
+  with retry and municipality actions. A Robolectric test delivered an
+  approximate fix with fine permission denied. Confirm approximate access
+  on a physical device with a working provider before release.
+
+## Original M6 verification · 2026-12-25
 
 Tested locally from the working tree based on `c2fb262`.
 

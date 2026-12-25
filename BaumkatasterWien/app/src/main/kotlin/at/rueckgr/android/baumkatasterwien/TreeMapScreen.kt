@@ -28,7 +28,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.toColorInt
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -45,27 +44,20 @@ internal fun NativeMap(controller: MapController) {
 internal fun TreeMapScreen(
     state: TreeMapState,
     store: TreeMapStore,
+    controller: MapController,
+    cities: List<Municipality>,
+    chooseCity: () -> Unit,
     about: () -> Unit,
     mapContent: @Composable (MapController) -> Unit,
 ) {
-    val controller = remember(store) { MapController(store) }
-    var notice by remember { mutableIntStateOf(0) }
     var showList by rememberSaveable { mutableStateOf(false) }
-    val locate = rememberLocate(controller) { notice = it }
-    LaunchedEffect(notice) {
-        if (notice != 0 && notice != R.string.location_loading) {
-            delay(4500)
-            notice = 0
-        }
-    }
+    val location = store.location
+    val locate = rememberLocate(controller, location)
     val back: () -> Unit = {
-        when {
-            state.selection != null -> store.select(null)
-            showList -> showList = false
-            else -> store.close()
-        }
+        if (state.selection != null) store.select(null) else showList = false
     }
-    BackHandler(onBack = back)
+    BackHandler(enabled = state.selection != null || showList, onBack = back)
+    LaunchedEffect(cities) { controller.showMunicipalities(cities) }
     LaunchedEffect(state.background) { controller.background(state.background) }
     LaunchedEffect(state.markers) {
         if (state.markers == Load.Empty || state.markers is Load.Error) showList = false
@@ -73,7 +65,7 @@ internal fun TreeMapScreen(
         controller.render(trees?.let { withContext(Dispatchers.Default) { treeFeatures(it) } })
     }
     LaunchedEffect(state.selection) {
-        controller.highlight(state.selection?.takeUnless { it.details is Load.Error }?.id)
+        controller.highlight(state.selection?.takeUnless { it.details is Load.Error }?.marker?.id)
     }
 
     Surface(Modifier.fillMaxSize()) {
@@ -82,8 +74,9 @@ internal fun TreeMapScreen(
                 Modifier.fillMaxWidth().padding(end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                MapButton(R.drawable.ic_back, R.string.map_back, back)
-                Text(state.city.name, Modifier.weight(1f).semantics { heading() },
+                if (showList) MapButton(R.drawable.ic_back, R.string.map_back, back)
+                else MapButton(R.drawable.ic_map, R.string.municipalities, chooseCity)
+                Text(stringResource(R.string.title_activity_main), Modifier.weight(1f).semantics { heading() },
                     style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (!showList) BackgroundPicker(state.background, store::background)
                 MapButton(R.drawable.ic_about, R.string.about, about)
@@ -92,7 +85,7 @@ internal fun TreeMapScreen(
                 val rows = (state.markers as? Load.Content)?.value
                 val center = store.camera
                 val inList = showList && rows != null && center != null
-                val label = stringResource(R.string.map_description, state.city.name)
+                val label = stringResource(R.string.map_description)
                 val directions = listOf(
                     R.string.move_north to (0f to -1f), R.string.move_south to (0f to 1f),
                     R.string.move_west to (-1f to 0f), R.string.move_east to (1f to 0f),
@@ -119,7 +112,7 @@ internal fun TreeMapScreen(
                 if (inList) {
                     NearbyTrees(rows, center, store::select)
                 } else {
-                    if (controller.loading || state.markers == Load.Loading || state.refreshing) {
+                    if (controller.loading || state.markers == Load.Loading) {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
                     Column(
@@ -135,28 +128,62 @@ internal fun TreeMapScreen(
                             MapButton(R.drawable.ic_locate, R.string.map_location, locate)
                         }
                     }
-                    if (notice != 0 || controller.failed) {
-                        Surface(
-                            Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 12.dp, end = 72.dp),
-                            shape = MaterialTheme.shapes.medium, shadowElevation = 3.dp,
-                        ) {
-                            Column(Modifier.padding(12.dp).verticalScroll(rememberScrollState())
-                                .semantics { liveRegion = LiveRegionMode.Polite }) {
-                                if (notice != 0) Text(stringResource(notice))
-                                if (controller.failed) {
-                                    Text(stringResource(R.string.map_error))
-                                    Retry { controller.background(state.background, force = true) }
-                                }
-                            }
+                    MapNotices(controller, state.background, location, locate, chooseCity)
+                }
+            }
+            MapFooter(state, store, showList, {
+                location.cancel()
+                showList = !showList
+            }, controller::zoomToTrees, chooseCity)
+        }
+    }
+    state.selection?.let { selection ->
+        val city = cities.find { it.id == selection.marker.municipalityId }
+        TreeDetailsSheet(selection, city, state.background, store::retrySelection) { store.select(null) }
+    }
+}
+
+@Composable
+private fun BoxScope.MapNotices(
+    controller: MapController,
+    background: MapBackground,
+    location: MapLocation,
+    locate: () -> Unit,
+    chooseCity: () -> Unit,
+) {
+    val notice = when (location.phase) {
+        LocationPhase.LOCATING -> R.string.location_loading
+        LocationPhase.DENIED -> R.string.location_denied
+        LocationPhase.DISABLED -> R.string.location_disabled
+        LocationPhase.UNAVAILABLE -> R.string.location_unavailable
+        else -> null
+    }
+    if (notice == null && !controller.failed) return
+    Surface(
+        Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 12.dp, end = 72.dp),
+        shape = MaterialTheme.shapes.medium, shadowElevation = 3.dp,
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp).verticalScroll(rememberScrollState())
+            .semantics { liveRegion = LiveRegionMode.Polite }) {
+            if (notice != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(notice), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    MapButton(R.drawable.ic_close, R.string.map_close, location::cancel)
+                }
+                if (location.phase != LocationPhase.LOCATING) {
+                    FlowRow {
+                        TextButton(onClick = chooseCity) { Text(stringResource(R.string.municipalities)) }
+                        if (location.phase != LocationPhase.DENIED) {
+                            TextButton(onClick = locate) { Text(stringResource(R.string.retry)) }
                         }
                     }
                 }
             }
-            MapFooter(state, store, showList, { showList = !showList }, controller::zoomToTrees)
+            if (controller.failed) {
+                Text(stringResource(R.string.map_error))
+                Retry { controller.background(background, force = true) }
+            }
         }
-    }
-    state.selection?.let { selection ->
-        TreeDetailsSheet(selection, state.city, state.background, store::retrySelection) { store.select(null) }
     }
 }
 
@@ -222,19 +249,15 @@ private fun MapFooter(
     showList: Boolean,
     toggle: () -> Unit,
     zoom: () -> Unit,
+    chooseCity: () -> Unit,
 ) {
     val result = state.markers
-    val pending = state.city.lastSuccessfulImportAt == null && result !is Load.Content
-    val issue = state.cityFailure
     val message = when {
-        state.refreshing -> stringResource(R.string.loading_city)
-        issue != null -> stringResource(issue.message(R.string.city_missing))
-        pending -> stringResource(R.string.pending)
         result == null -> stringResource(R.string.zoom_closer)
         result is Load.Content -> pluralStringResource(R.plurals.map_count, result.value.size, result.value.size)
         result is Load.Empty -> stringResource(R.string.no_markers)
         result is Load.Error -> stringResource(if (result.failure == Failure.NETWORK) R.string.map_connection_error
-            else result.failure.message(R.string.city_missing))
+            else result.failure.message(R.string.no_markers))
         else -> stringResource(R.string.map_loading)
     }
     // Reserve identical space for all states so a load cannot resize the map and trigger a new request.
@@ -243,15 +266,19 @@ private fun MapFooter(
             Text(message, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodyMedium, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             when {
-                state.refreshing -> CircularProgressIndicator(Modifier.size(24.dp))
-                issue != null || pending -> MapButton(R.drawable.ic_refresh, R.string.refresh, store::refreshCity)
-                result is Load.Content -> {
-                    val action = stringResource(if (showList) R.string.show_map else R.string.show_list)
-                    val icon = if (showList) R.drawable.ic_map else R.drawable.ic_list
+                result == Load.Empty || result is Load.Content -> {
+                    val empty = result == Load.Empty
+                    val action = stringResource(when {
+                        empty -> R.string.choose_from_empty
+                        showList -> R.string.show_map
+                        else -> R.string.show_list
+                    })
+                    val onClick = if (empty) chooseCity else toggle
+                    val icon = if (empty || showList) R.drawable.ic_map else R.drawable.ic_list
                     if (LocalDensity.current.fontScale > 1.25f || windowWidth() < 360) {
-                        IconButton(onClick = toggle) { Icon(painterResource(icon), action) }
+                        IconButton(onClick = onClick) { Icon(painterResource(icon), action) }
                     } else {
-                        TextButton(onClick = toggle) {
+                        TextButton(onClick = onClick) {
                             Icon(painterResource(icon), null)
                             Spacer(Modifier.width(6.dp))
                             Text(action)

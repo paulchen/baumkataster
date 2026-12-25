@@ -1,7 +1,7 @@
 # Baumkataster · Android
 
-Open this directory as its own Gradle project. Choose a municipality to open its
-[interactive map](../docs/android-map.md). Switch between
+Open this directory as its own Gradle project. The [interactive map](../docs/android-map.md)
+opens on Austria or the last saved view. Switch between
 OpenStreetMap and four basemap.at backgrounds with the layers button. The separate PHP service and import job remain unchanged.
 
 ## Build and test
@@ -34,14 +34,16 @@ adb reverse tcp:8080 tcp:8080
 adb shell am start -n at.rueckgr.android.baumkatasterwien.debug/at.rueckgr.android.baumkatasterwien.MainActivity
 ```
 
-1. On first launch, choose a municipality. If its first import is still
-   pending, use the refresh button in the map footer to check again.
+1. On first launch, grant location to centre on a fix or decline to keep
+   Austria in view. Tap a municipality label or open the picker at the top
+   left. Selecting a city moves the camera. All sources in view are included.
 2. Tap **+** in the footer to zoom to tree level. Tap a tree or choose
    **Show list** (**Liste öffnen**) and select a row. Check the names,
    numbers and measurements, then dismiss the sheet. No location access
    is needed. The information button shows data sources and licences.
-3. Switch backgrounds, pan and relaunch the app. It should reopen the last
-   view. Go back to the picker and choose **Clear saved view** to reset it.
+3. Switch backgrounds, pan and relaunch the app. It should restore the view
+   and then centre on your location if available. To reset, open the picker
+   and choose **Clear saved view**.
    See [navigation, preferences and accessibility](../docs/android-ui.md).
 4. To check recovery, remove the tunnel with
    `adb reverse --remove tcp:8080` and refresh the picker. If an existing
@@ -57,7 +59,7 @@ TEST_LOCAL_REGISTRY=true ./gradlew :app:testDebugUnitTest
 This also runs two optional tests against the debug URL. The HTTP test
 expects the four default municipalities, at least one completed import
 and a populated example viewport for each imported city. The Robolectric
-activity test checks the four cities and recreates the activity with
+Compose test checks the four cities and restores saved UI state with
 the source information open. Both tests are excluded from normal Gradle runs.
 
 ## Migration decisions
