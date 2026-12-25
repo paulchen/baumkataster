@@ -24,6 +24,7 @@ data class Selection(
 data class Sample(val count: Int, val marker: TreeMarker, val tree: TreeDetails)
 
 class RegistryViewModel(private val registry: RegistryRepository) : ViewModel() {
+    internal val map = TreeMapStore(viewModelScope, registry)
     private val cities = MutableStateFlow<Load<List<Municipality>>>(Load.Loading)
     val municipalities = cities.asStateFlow()
     private val selected = MutableStateFlow<Selection?>(null)

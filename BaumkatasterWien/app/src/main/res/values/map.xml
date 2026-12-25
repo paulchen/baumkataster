@@ -1,0 +1,37 @@
+<resources>
+    <string name="map_loading">Bäume werden geladen …</string>
+    <string name="open_map">Karte öffnen</string>
+    <string name="osm_credit">© OpenStreetMap contributors</string>
+    <string name="basemap_credit">Grundkarte: basemap.at · CC BY 4.0</string>
+    <string name="map_connection_error">Keine Verbindung</string>
+    <string name="osm">OpenStreetMap</string>
+    <string name="basemap">basemap.at · Karte</string>
+    <string name="orthophoto">basemap.at · Orthofoto</string>
+    <string name="hybrid">basemap.at · Hybrid</string>
+    <string name="terrain">basemap.at · Gelände</string>
+    <string name="short_tree">Bis 5 m</string>
+    <string name="medium_tree">Über 5 bis 15 m</string>
+    <string name="tall_tree">Über 15 m</string>
+    <string name="unknown_height">Höhe unbekannt</string>
+    <string name="legend">Baumhöhe</string>
+    <string name="map_error">Karte konnte nicht vollständig geladen werden.</string>
+    <string name="zoom_closer">Zum Anzeigen der Bäume näher zoomen</string>
+    <plurals name="map_count">
+        <item quantity="one">%1$d Baum im Ausschnitt</item>
+        <item quantity="other">%1$d Bäume im Ausschnitt</item>
+    </plurals>
+    <string name="map_back">Zurück</string>
+    <string name="map_close">Schließen</string>
+    <string name="map_plus">Vergrößern</string>
+    <string name="map_minus">Verkleinern</string>
+    <string name="map_home">Gemeinde zentrieren</string>
+    <string name="map_location">Mein Standort</string>
+    <string name="location_denied">Standortzugriff abgelehnt. Die Karte bleibt nutzbar.</string>
+    <string name="location_disabled">Standortdienste sind ausgeschaltet.</string>
+    <string name="location_unavailable">Standort derzeit nicht verfügbar.</string>
+    <string name="location_loading">Standort wird ermittelt …</string>
+    <string name="tree_number">Baumnummer · %1$s</string>
+    <string name="tree_year">Pflanzjahr · %1$s</string>
+    <string name="tree_height">Höhe · %1$s</string>
+    <string name="tree_estimate">Größenangaben geschätzt</string>
+</resources>

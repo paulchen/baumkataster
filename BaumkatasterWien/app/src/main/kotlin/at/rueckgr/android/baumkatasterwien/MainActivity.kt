@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,9 +46,17 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val colors = if (isSystemInDarkTheme()) {
-                darkColorScheme(primary = Color(0xFF92D6AD), surface = Color(0xFF101511))
+                darkColorScheme(
+                    primary = Color(0xFF92D6AD), surface = Color(0xFF101511),
+                    secondaryContainer = Color(0xFF204D39), onSecondaryContainer = Color(0xFFCEEFDA),
+                    surfaceContainerLow = Color(0xFF1C241F), surfaceContainer = Color(0xFF222D26),
+                )
             } else {
-                lightColorScheme(primary = Color(0xFF146343), surface = Color(0xFFF4F8F3))
+                lightColorScheme(
+                    primary = Color(0xFF146343), surface = Color(0xFFF4F8F3),
+                    secondaryContainer = Color(0xFFD8EFE2), onSecondaryContainer = Color(0xFF11472F),
+                    surfaceContainerLow = Color.White, surfaceContainer = Color(0xFFF7FAF6),
+                )
             }
             MaterialTheme(colorScheme = colors) {
                 RegistryRoute(model)
@@ -60,7 +69,13 @@ class MainActivity : ComponentActivity() {
 internal fun RegistryRoute(model: RegistryViewModel) {
     val cities by model.municipalities.collectAsStateWithLifecycle()
     val selected by model.selection.collectAsStateWithLifecycle()
-    RegistryScreen(cities, selected, model::refresh, model::select, model::inspect)
+    val map by model.map.state.collectAsStateWithLifecycle()
+    val openMap = map
+    if (openMap != null) {
+        TreeMapScreen(openMap, model.map)
+    } else {
+        RegistryScreen(cities, selected, model::refresh, model::select, model::inspect, model.map::open)
+    }
 }
 
 @Composable
@@ -70,6 +85,7 @@ private fun RegistryScreen(
     refresh: () -> Unit,
     select: (String?) -> Unit,
     inspect: (Viewport) -> Unit,
+    openMap: (Municipality) -> Unit,
 ) {
     Surface(Modifier.fillMaxSize()) {
         Box(Modifier.safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
@@ -99,9 +115,16 @@ private fun RegistryScreen(
                         val selection = selected?.takeIf { it.id == city.id }
                         ElevatedCard(onClick = { select(if (selection == null) city.id else null) }) {
                             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(city.name, style = MaterialTheme.typography.titleLarge)
                                 val current = (selection?.metadata as? Load.Content)?.value ?: city
                                 val timestamp = current.lastSuccessfulImportAt
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(city.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                                    FilledTonalButton(onClick = { openMap(current) }) {
+                                        Icon(painterResource(R.drawable.ic_map), null, Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(stringResource(R.string.open_map))
+                                    }
+                                }
                                 Text(
                                     if (timestamp == null) stringResource(R.string.pending)
                                     else stringResource(R.string.last_import,
@@ -169,7 +192,7 @@ private fun SampleDetails(sample: Load<Sample>?, inspect: () -> Unit) {
 }
 
 @Composable
-private fun ErrorMessage(failure: Failure, retry: () -> Unit) {
+internal fun ErrorMessage(failure: Failure, retry: () -> Unit) {
     val message = when (failure) {
         Failure.NETWORK -> R.string.network_error
         Failure.INVALID_DATA -> R.string.data_error

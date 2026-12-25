@@ -1,8 +1,8 @@
 # Baumkataster Wien · Android
 
-Open this directory as its own Gradle project. M4 provides a German-language
-municipality browser for development. The interactive map and location controls
-return in M5. The separate PHP service and import job remain unchanged.
+Open this directory as its own Gradle project. Use **Karte öffnen** to browse the
+[interactive map](../docs/android-map.md) for a municipality. Switch between
+OpenStreetMap and four basemap.at backgrounds with the layers button. The separate PHP service and import job remain unchanged.
 
 ## Build and test
 
@@ -37,7 +37,10 @@ adb shell am start -n at.rueckgr.android.baumkatasterwien.debug/at.rueckgr.andro
 1. Check that the enabled cities appear. Tap a city to load its metadata.
    A missing first import is shown as “Erster Import ausständig”. A failed
    initial import also has no timestamp, so consult backend logs if it persists.
-2. Tap **Beispielbaum laden** on an imported city. The debug shortcut queries
+2. Tap **Karte öffnen**, zoom to street level and tap a tree. Use the
+   layers button to switch backgrounds and the home button to reset the
+   camera. For a separate API check, tap **Beispielbaum laden** in the
+   expanded municipality card. The debug shortcut queries
    a small central viewport and loads the first matching marker by server ID.
    The count covers the entire viewport. The sample checks ID, city and
    coordinates. See the [API contract](../docs/api.md).
@@ -73,8 +76,8 @@ requires Graz data. Both tests are excluded from normal Gradle runs.
   available on API 23–25. Recheck the chosen map version in M5.
 - The Compose launcher replaces the old map activity. Its Google Maps
   dependency, metadata and key resources were removed together. No key was
-  revoked. The original green marker images remain available for M5.
-  Only internet access is needed for the app. The debug build uses the
+  revoked. M5 uses native map layers for tree markers.
+  M5 adds optional foreground location for recentering. The debug build uses the
   loopback tunnel. API 23 lacks per-domain cleartext policy, so the manifest
   exception there is debug-wide. API 24+ limits it to 127.0.0.1. HTTP
   redirects are disabled.
@@ -95,7 +98,7 @@ a deliberately non-resolving hostname, run
 ./gradlew :app:assembleRelease -PregistryReleaseUrl=https://registry.example.invalid/api/v1/
 ```
 
-Do not distribute the temporary M4 client. Supply the actual production
+Do not distribute this development build. Supply the actual production
 endpoint, signing and version information in M7.
 
 ## M4 verification · 2026-12-25

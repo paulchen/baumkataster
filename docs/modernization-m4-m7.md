@@ -1,6 +1,6 @@
 # Baumkataster modernization · M4–M7
 
-**M4 implementation on the `modernization` branch.** See the [Android guide](../BaumkatasterWien/README.md) for the toolchain, build, smoke tests and release prerequisites. Keep the existing PHP service and its import job unchanged. The owner confirmed that the legacy Android app was never distributed.
+**M4 and M5 implementation on the `modernization` branch.** See the [Android guide](../BaumkatasterWien/README.md) for the toolchain, build, smoke tests and release prerequisites. Keep the existing PHP service and its import job unchanged. The owner confirmed that the legacy Android app was never distributed.
 
 | Milestone | Deliverable | Completion check |
 | --- | --- | --- |
@@ -71,7 +71,7 @@ These links point to the handoff commit so they work outside the repository. Als
 
 **Goal** — Produce a buildable Android client that can read the existing API before integrating the map.
 
-**Implementation notes** — The [Android guide](../BaumkatasterWien/README.md#migration-decisions) records decisions against `de48ba8`. The table in M4.1 is based on code inspection. The old debug build assembled with JDK 8. The Kotlin launcher replaces the old activity, so the Google Maps dependency, manifest metadata and key resources were removed during M4. No key was revoked. M5.7 still needs a review of distributed keys. The owner confirmed there is no distributed version or signing lineage to preserve. Code 1 and name 1.0 remain available for the first release.
+**Implementation notes** — The [Android guide](../BaumkatasterWien/README.md#migration-decisions) records decisions against `de48ba8`. The table in M4.1 is based on code inspection. The old debug build assembled with JDK 8. The Kotlin launcher replaces the old activity, so the Google Maps dependency, manifest metadata and key resources were removed during M4. No key was revoked. No map keys were distributed. The owner confirmed there is no distributed version or signing lineage to preserve. Code 1 and name 1.0 remain available for the first release.
 
 **Suggested sequence** — Record the baseline and decisions in M4.1–M4.3. Apply the build and manifest changes together in M4.4 so the first migrated build can launch with fake data. Test the API and state independently in M4.5–M4.6, then connect them in M4.7. Add tests alongside each change and run the complete suite in M4.8. The temporary screen is for development only. Map rendering and location belong to M5.
 
@@ -192,13 +192,15 @@ All paths below are relative to `/api/v1`. The current IDs are `WIEN`, `GRAZ`, `
 
 **Goal** — Render and interact with trees in all four municipalities using an OpenStreetMap-based map.
 
-- [ ] **M5.1 · Select the map service.** Evaluate hosted and self-hosted OSM-based tiles for Austrian coverage, styles, availability, cost, request limits, offline rights, privacy and attribution. Decide which road, terrain, satellite and hybrid modes can be offered. Confirm imagery rights separately. Record the decision and budget before production use.
-- [ ] **M5.2 · Integrate MapLibre Native.** Verify compatibility with the chosen Android toolchain. Connect the map to Compose and its lifecycle. Configure style URLs, fonts, sprites, tokens and visible attribution. Handle style loading, network errors, rotation and recreation.
-- [ ] **M5.3 · Implement camera and location controls.** Provide pan, zoom and recenter actions. Use the municipality extent when available, with padding for a single point and a fallback for missing bounds. Request foreground location only when needed. Support approximate access, denial, disabled location services and browsing without permission.
-- [ ] **M5.4 · Connect viewport requests.** Load on camera idle, debounce rapid movement, skip duplicate views, cancel obsolete requests and discard late responses. Test bounding-box order, valid coordinate ranges and viewport edges. Start testing near the legacy zoom threshold of 16 and tune it on devices.
-- [ ] **M5.5 · Render efficiently.** Use map sources and layers for markers, height classes, unknown heights, selection and clustering. Keep the old 5 m and 15 m thresholds as a reference. Decide how to display ranges crossing a threshold. Test a dense viewport. Client clustering requires a successful marker response. Show a zoom-in prompt on 422.
-- [ ] **M5.6 · Connect marker selection.** Fetch details by server ID on tap, distinguish a cluster from a tree, preserve selection across redraws and handle a tree disappearing after an import. Verify that selecting a marker does not trigger a camera or network loop.
-- [ ] **M5.7 · Retire Google Maps integration.** Remove the Maps SDK dependency, obsolete map code, manifest metadata and debug/release key resources. Review any previously distributed keys and restrictions before revoking anything older installations still need. Test without a Google Maps key.
+See [M5 provider decisions, usage and verification](android-map.md) for the five available backgrounds, map controls, automated tests and remaining release checks.
+
+- [x] **M5.1 · Select the map service.** Evaluate hosted and self-hosted OSM-based tiles for Austrian coverage, styles, availability, cost, request limits, offline rights, privacy and attribution. Decide which road, terrain, satellite and hybrid modes can be offered. Confirm imagery rights separately. Record the decision and budget before production use.
+- [x] **M5.2 · Integrate MapLibre Native.** Verify compatibility with the chosen Android toolchain. Connect the map to Compose and its lifecycle. Configure style URLs, fonts, sprites, tokens and visible attribution. Handle style loading, network errors, rotation and recreation.
+- [x] **M5.3 · Implement camera and location controls.** Provide pan, zoom and recenter actions. Use the municipality extent when available, with padding for a single point and a fallback for missing bounds. Request foreground location only when needed. Support approximate access, denial, disabled location services and browsing without permission.
+- [x] **M5.4 · Connect viewport requests.** Load on camera idle, debounce rapid movement, skip duplicate views, cancel obsolete requests and discard late responses. Test bounding-box order, valid coordinate ranges and viewport edges. Start testing near the legacy zoom threshold of 16 and tune it on devices.
+- [x] **M5.5 · Render efficiently.** Use map sources and layers for markers, height classes, unknown heights, selection and clustering. Keep the old 5 m and 15 m thresholds as a reference. Decide how to display ranges crossing a threshold. Test a dense viewport. Client clustering requires a successful marker response. Show a zoom-in prompt on 422.
+- [x] **M5.6 · Connect marker selection.** Fetch details by server ID on tap, distinguish a cluster from a tree, preserve selection across redraws and handle a tree disappearing after an import. Verify that selecting a marker does not trigger a camera or network loop.
+- [x] **M5.7 · Retire Google Maps integration.** Remove the Maps SDK dependency, obsolete map code, manifest metadata and debug/release key resources. Review any previously distributed keys and restrictions before revoking anything older installations still need. Test without a Google Maps key.
 
 **Verify M5** — Exercise all four cities, rapid pans, dense and empty areas, permission denial, loss of connectivity, rotation, style switching and recovery. Confirm correct marker placement against known coordinates, readable attribution and stable memory use. Record which legacy map modes remain available.
 
@@ -255,4 +257,4 @@ Keep these items separate from the first release estimate. Check API changes, pr
 
 ## Suggested prompt for the next session
 
-> Continue Baumkataster modernization on the `modernization` branch. Read this M4–M7 checklist and the repository documentation. M1 through M3c are complete at `de48ba8`. Check the M4 implementation and verification notes in BaumkatasterWien/README.md. Review any open M4 checks before M5.1. Preserve the application ID, the Kotlin API contract and the PHP service. Keep M5–M7 as separate milestones.
+> Continue Baumkataster modernization on the `modernization` branch. Read this M4–M7 checklist and the repository documentation. M1 through M3c are complete at `de48ba8`. Check the M4 implementation and verification notes in BaumkatasterWien/README.md. Read docs/android-map.md for M5 decisions and verification. Continue with M6.1. Preserve the application ID, the Kotlin API contract and the PHP service. Keep M5–M7 as separate milestones.

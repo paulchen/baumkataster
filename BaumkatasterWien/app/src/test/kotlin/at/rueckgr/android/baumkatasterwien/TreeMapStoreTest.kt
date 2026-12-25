@@ -1,0 +1,175 @@
+package at.rueckgr.android.baumkatasterwien
+
+import java.time.Instant
+import kotlinx.coroutines.*
+import kotlinx.coroutines.test.*
+import kotlinx.serialization.json.*
+import org.junit.Assert.*
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class TreeMapStoreTest {
+    private val city = Municipality("WIEN", "Wien", measurementsEstimated = false)
+    private val a = Viewport(16.369, 48.207, 16.377, 48.211)
+    private val b = Viewport(16.369, 48.207, 16.376, 48.211)
+    private val camera = MapCamera(48.208, 16.373, TREE_ZOOM)
+    private val marker = TreeMarker(Long.MAX_VALUE, city.id, a.west, a.south)
+    private val requests = mutableListOf<Viewport>()
+    private val details = mutableListOf<Long>()
+    private val registry = object : RegistryRepository {
+        override suspend fun municipalities() = listOf(city)
+        override suspend fun municipality(id: String) = city
+        var respond: suspend (Viewport) -> List<TreeMarker> = { listOf(marker) }
+        var missing = false
+        override suspend fun markers(viewport: Viewport): List<TreeMarker> {
+            requests.add(viewport)
+            return respond(viewport)
+        }
+        override suspend fun tree(id: Long): TreeDetails {
+            details.add(id)
+            if (missing) throw RegistryException(Failure.MISSING)
+            if (id == 1L) withContext(NonCancellable) { delay(1000) }
+            return TreeDetails(id, city.id, a.west, a.south, measurementsEstimated = false, updatedAt = Instant.EPOCH)
+        }
+    }
+
+    @Test fun debounceZoomAndCancellation() = runTest {
+        val store = TreeMapStore(this, registry)
+        store.open(city)
+        store.idle(camera.copy(zoom = TREE_ZOOM - 0.1), a)
+        advanceUntilIdle()
+        assertTrue(requests.isEmpty())
+        store.idle(camera, a)
+        advanceTimeBy(200)
+        store.moving()
+        store.idle(camera, b)
+        advanceUntilIdle()
+        store.idle(camera, b)
+        advanceUntilIdle()
+        assertEquals(listOf(b), requests)
+        store.idle(camera, null)
+        assertNull(store.state.value!!.markers)
+    }
+
+    @Test fun lateResponsesAndDifferentCitiesAreDiscarded() = runTest {
+        registry.respond = {
+            if (it == a) withContext(NonCancellable) { delay(1000); emptyList() }
+            else listOf(marker, marker.copy(municipalityId = "GRAZ"))
+        }
+        val store = TreeMapStore(this, registry)
+        store.open(city)
+        store.idle(camera, a)
+        advanceTimeBy(300)
+        store.moving()
+        store.idle(camera, b)
+        advanceUntilIdle()
+        assertEquals(listOf(a, b), requests)
+        assertEquals(Load.Content(listOf(marker)), store.state.value!!.markers)
+        store.open(city.copy(id = "GRAZ"))
+        assertNull(store.state.value!!.markers)
+        assertNull(store.camera)
+    }
+
+    @Test fun oversizedViewportAndRetry() = runTest {
+        val store = TreeMapStore(this, registry)
+        store.open(city)
+        registry.respond = { throw RegistryException(Failure.TOO_MANY) }
+        store.idle(camera, a)
+        advanceUntilIdle()
+        assertEquals(Load.Error(Failure.TOO_MANY), store.state.value!!.markers)
+        registry.respond = { throw RegistryException(Failure.NETWORK) }
+        store.idle(camera, b)
+        advanceUntilIdle()
+        assertEquals(Load.Error(Failure.NETWORK), store.state.value!!.markers)
+        registry.respond = { emptyList() }
+        store.retry()
+        advanceUntilIdle()
+        assertEquals(Load.Empty, store.state.value!!.markers)
+    }
+
+    @Test fun selectionSurvivesStyleAndViewportChangesWithoutExtraDetailCall() = runTest {
+        val store = TreeMapStore(this, registry)
+        store.open(city)
+        store.idle(camera, a)
+        advanceUntilIdle()
+        store.select(1L)
+        runCurrent()
+        store.select(marker.id)
+        store.select(marker.id)
+        store.background(MapBackground.HYBRID)
+        advanceUntilIdle()
+        assertEquals(listOf(a), requests)
+        store.idle(camera, b)
+        advanceUntilIdle()
+        assertEquals(listOf(1L, marker.id), details)
+        val state = store.state.value!!
+        assertEquals(MapBackground.HYBRID, state.background)
+        assertEquals(marker.id, (state.selection!!.details as Load.Content).value.id)
+        store.close()
+        assertNull(store.state.value)
+    }
+
+    @Test fun missingTreeRefreshesMarkersOnce() = runTest {
+        val store = TreeMapStore(this, registry)
+        store.open(city)
+        store.idle(camera, a)
+        advanceUntilIdle()
+        registry.missing = true
+        registry.respond = { emptyList() }
+        store.select(marker.id)
+        advanceUntilIdle()
+        assertEquals(Load.Error(Failure.MISSING), store.state.value!!.selection!!.details)
+        assertEquals(Load.Empty, store.state.value!!.markers)
+        assertEquals(2, requests.size)
+        assertEquals(listOf(marker.id), details)
+    }
+
+    @Test fun heightBoundariesAndMissingValues() {
+        fun height(min: String?, max: String?) = marker.copy(
+            heightMinM = min?.toBigDecimal(), heightMaxM = max?.toBigDecimal(),
+        ).heightClass()
+        assertEquals(HeightClass.UNKNOWN, height(null, null))
+        assertEquals(HeightClass.SHORT, height("5.00", "5"))
+        assertEquals(HeightClass.MEDIUM, height("5.1", null))
+        assertEquals(HeightClass.MEDIUM, height("14", "16"))
+        assertEquals(HeightClass.TALL, height("14.5", "16"))
+        assertEquals(HeightClass.TALL, height("16", null))
+    }
+
+    @Test fun geoJsonRetainsIdsCoordinatesAndDenseViewport() {
+        val points = treeFeatures(List(5000) { marker.copy(id = marker.id - it) }).features()!!
+        assertEquals(5000, points.size)
+        assertEquals(Long.MAX_VALUE.toString(), points.first().getStringProperty("treeId"))
+        val point = points.first().geometry() as org.maplibre.geojson.Point
+        assertEquals(a.west, point.longitude(), 0.0)
+        assertEquals(a.south, point.latitude(), 0.0)
+    }
+
+    @Test fun singlePointAndMissingCityBounds() {
+        val padded = city.copy(extent = Extent(a.west, a.south, a.west, a.south)).initialBounds()
+        assertTrue(padded.west < a.west && padded.east > a.west)
+        assertTrue(padded.south < a.south && padded.north > a.south)
+        for (id in listOf("WIEN", "GRAZ", "LINZ", "INNSBRUCK")) {
+            val area = city.copy(id = id).initialBounds()
+            val sample = exampleBounds(id)!!
+            assertTrue(area.west < sample.west && area.east > sample.east)
+            assertTrue(area.south < sample.south && area.north > sample.north)
+        }
+    }
+
+    @Test fun styleUsesCorrectTileOrderAndLayerStack() {
+        for (style in MapBackground.entries) {
+            val json = Json.parseToJsonElement(style.styleJson()).jsonObject
+            val layers = json.getValue("layers").jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.content }
+            assertEquals(style.tiles.map { it.name }, layers.drop(1).dropLast(3))
+            assertEquals(listOf("tree", "groups", "selected"), layers.takeLast(3))
+            for (tile in style.tiles) {
+                val template = json.getValue("sources").jsonObject.getValue(tile.name)
+                    .jsonObject.getValue("tiles").jsonArray.first().jsonPrimitive.content
+                assertTrue(template.startsWith("https://"))
+                assertTrue(template.contains(if (style == MapBackground.OSM) "{z}/{x}/{y}" else "{z}/{y}/{x}"))
+            }
+        }
+        assertEquals(listOf(TileSet.AERIAL, TileSet.LABELS), MapBackground.HYBRID.tiles.toList())
+    }
+}
