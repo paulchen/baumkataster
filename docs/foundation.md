@@ -1,0 +1,98 @@
+# Backend foundation
+
+## Development
+
+Use JDK 25 for the backend. Set the Gradle JVM in the IDE when opening
+`backend/` as a standalone project. The Android project has its own wrapper.
+On Arch Linux with OpenJDK 25 installed, the following selects the JDK for
+the current shell.
+
+```sh
+export JAVA_HOME=/usr/lib/jvm/java-25-openjdk
+cd backend
+./gradlew clean build
+```
+
+The wrapper uses Gradle 9.9.4 and verifies the distribution checksum.
+The version catalog pins Kotlin 2.4.21 and Spring Boot 4.2.1. The Boot BOM
+manages library versions. Spring MVC and JDBC support synchronous SQL and
+spatial operations. Flyway applies versioned schema changes at startup.
+
+Tests need access to a working Docker daemon with bridge networking. Testcontainers
+starts a separate PostGIS instance with a dynamically assigned port. The suite
+checks the Spring context, migrations, municipality IDs, spatial filtering,
+coordinate validation and the HTTP health response. Compose can remain stopped.
+For compilation alone, run `./gradlew assemble testClasses`.
+
+## Local configuration
+
+The [root quick start](../README.md) runs both services in containers. The build
+stage creates the executable JAR. The runtime stage runs as UID 10001.
+Only the health endpoint is exposed through Actuator. The Compose setup is for
+local use. Production routing, TLS, backups and rollout belong to the release milestone.
+
+| Setting | Meaning |
+| --- | --- |
+| `POSTGRES_PASSWORD` | Initial administrator password, supplied only to the database container |
+| `DB_PASSWORD` | Initial application role password and JDBC credential |
+| `BACKEND_PORT` | Host loopback port, defaults to 8080 |
+| `BACKEND_TAG` | GHCR tag, defaults to `latest`. The local build override ignores this value. |
+| `DB_URL` | JDBC URL supplied to the backend by Compose |
+| `DB_USER` | JDBC role, defaults to baumkataster |
+| `SPRING_PROFILES_ACTIVE` | Compose selects prod for structured logging. Local Gradle runs default to dev. |
+
+For a local JVM instead of Compose, supply a separate PostgreSQL database
+with PostGIS installed in `public` and an application-owned `baumkataster`
+schema. Set `DB_PASSWORD` and, if necessary, `DB_URL` and `DB_USER`
+in the shell. Run `./gradlew bootRun` from `backend/`. The dev profile
+binds to loopback and defaults to `jdbc:postgresql://localhost:5432/baumkataster`.
+Gradle does not read the Compose .env file.
+
+## Storage and migrations
+
+The PostgreSQL 17 / PostGIS 3.6 image initializes the extension on an empty
+volume. The bootstrap script creates a non-superuser login that owns the
+application schema. Flyway keeps its history in that schema. Add new numbered
+migrations under `backend/src/main/resources/db/migration/` after V2.
+Leave previously applied migrations unchanged.
+
+| Table | Invariants |
+| --- | --- |
+| `data_source` | One row per municipality. WIEN, GRAZ, LINZ and INNSBRUCK are disabled until feed and license verification in M2. |
+| `tree` | A generated ID and a unique pair of source and external ID. Unknown measurements are nullable. Use equal bounds for exact measurements and preserve source text or JSON where needed. |
+| `import_run` | Per-source counts and status. Only one running import per source. A finished run has a completion time. |
+
+Locations use EPSG:4326 with **longitude first, latitude second**. A GiST
+index supports bounding boxes. The old PHP endpoint accepts a different
+coordinate order. Check that conversion explicitly when adding the API.
+
+Inspect a running stack from the repository root.
+
+```sh
+docker compose exec database psql -U postgres -d baumkataster
+```
+
+```sql
+SELECT postgis_version();
+SELECT version, success FROM baumkataster.flyway_schema_history;
+SELECT id, name, enabled FROM baumkataster.data_source;
+SELECT count(*) FROM baumkataster.tree
+WHERE location && ST_MakeEnvelope(16.36, 48.20, 16.38, 48.22, 4326);
+```
+
+The initial tree count is zero. To check persistence, run
+`docker compose down`, repeat the startup command for your chosen image source and inspect
+the migration history again. Keep the named volume. Adding `-v` to the
+down command would delete it.
+
+## Troubleshooting
+
+- **Unsupported Java version** — Check `./gradlew --version` and the IDE's Gradle JVM.
+- **Port occupied** — Set `BACKEND_PORT` in .env and recreate the backend.
+- **Authentication failed** — The initial passwords apply only on an empty volume.
+  Restore the matching .env or rotate credentials in PostgreSQL and update .env together.
+- **Startup failure** — Use `docker compose config -q` to validate settings and
+  `docker compose logs --tail 100 database backend` to check initialization and migrations.
+- **Docker fails to create a veth pair** — On Linux, compare `uname -r` with
+  `ls /usr/lib/modules`. After a kernel upgrade, boot into the installed kernel
+  with matching modules before retrying Compose and Testcontainers.
