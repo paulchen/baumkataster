@@ -24,7 +24,7 @@ class ViennaTreeImporter(
     private val range = Regex("""(\d+)\s*-\s*(\d+)\s*m""")
     private val above = Regex(""">\s*(\d+)\s*m""")
 
-    override fun read(source: URI, consume: (ImportedTree) -> Unit): Int {
+    override fun read(source: URI, consume: (ImportedTree) -> Unit): Snapshot {
         require(pageSize > 0)
         var received = 0
         var expected = -1
@@ -47,7 +47,7 @@ class ViennaTreeImporter(
             expected = total
             log.info("Vienna received {} of {}", received, total)
         } while (received < expected)
-        return expected
+        return Snapshot(expected)
     }
 
     private fun parsePage(file: Path, consume: (JsonNode) -> Unit): Int {
@@ -112,7 +112,7 @@ class ViennaTreeImporter(
             plantingYearText = text("PFLANZJAHR_TXT"),
             height = measurement(text("BAUMHOEHE_TXT")),
             crown = measurement(text("KRONENDURCHMESSER_TXT")),
-            circumference = text("STAMMUMFANG")?.toIntOrNull()?.takeIf { it > 0 },
+            circumference = text("STAMMUMFANG")?.positiveDecimal(),
             treeNumber = text("BAUMNUMMER"),
             rawData = fields.toString(),
         )

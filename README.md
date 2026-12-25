@@ -1,7 +1,8 @@
 # Baumkataster
 
 The new Kotlin service stores municipal tree data in PostgreSQL with PostGIS.
-It supports manual and scheduled imports from Vienna's public tree registry.
+It imports trees from Vienna, Graz, Linz and Innsbruck on first startup.
+Manual refreshes and an optional monthly schedule are also available.
 The public tree API is planned for M3.
 
 | Path | Purpose |
@@ -53,6 +54,10 @@ if [ ! -e .env ]; then
 fi
 ```
 
+By default the server downloads municipal data in the background on first
+startup. For an offline start or to preview imports first, set
+`IMPORT_INITIAL_ENABLED=false` in `.env` before starting the server.
+
 ### Pull the published backend (default)
 
 Compose pulls `ghcr.io/paulchen/baumkataster-backend:latest` on each startup
@@ -80,8 +85,9 @@ curl -fsS http://127.0.0.1:8080/actuator/health
 ```
 
 Look for HTTP 200 and `"status":"UP"`. Compose binds the API to loopback.
-PostgreSQL is accessible only inside the Compose network. No production data
-or municipal downloads are needed.
+PostgreSQL is accessible only inside the Compose network. The health check
+and `--wait` can succeed while the initial import is still running.
+Check the [import history](docs/imports.md#initial-import) for completion.
 
 ```sh
 docker compose ps
@@ -92,21 +98,24 @@ docker compose down
 The last command retains the database volume. See the [foundation guide](docs/foundation.md)
 for Gradle tests, database inspection and configuration.
 
-## Import Vienna trees
+## Import municipal trees
 
-Run these commands from the repository root with the passwords configured
-above. The local override uses the code in this checkout, including changes
+For a manual refresh, let any initial import finish first. Run these commands
+from the repository root. The local override uses the code in this checkout, including changes
 on the modernization branch that have not yet been published to GHCR.
 
 ```sh
-docker compose -f compose.yaml -f compose.local.yaml run --rm backend import WIEN --dry-run
-docker compose -f compose.yaml -f compose.local.yaml run --rm backend import WIEN
+docker compose -f compose.yaml -f compose.local.yaml run --rm backend import ALL --dry-run
+docker compose -f compose.yaml -f compose.local.yaml run --rm backend import ALL
 ```
 
-The first command validates a complete snapshot and logs proposed changes.
-The second applies them to the shared database. Scheduling is off by default.
+Use `WIEN`, `GRAZ`, `LINZ` or `INNSBRUCK` in place of `ALL` to run a single city.
+The first command previews changes. The second applies them to the shared
+database, committing each city independently. Scheduling is off by default.
 See [import operations](docs/imports.md) for the schedule, limits and run history.
 
 Datenquelle: Stadt Wien – [data.wien.gv.at](https://data.wien.gv.at/)
 ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
-The importer normalizes measurements, names and locations.
+Additional data from Stadt Graz / Holding Graz, Stadt Linz and Stadt Innsbruck.
+The importer normalizes measurements, names and locations. See the
+[source and licence notes](docs/imports.md#municipal-sources).

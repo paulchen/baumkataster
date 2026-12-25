@@ -3,6 +3,7 @@ package at.rueckgr.baumkataster.importer
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.boot.test.context.runner.ApplicationContextRunner
+import org.springframework.boot.test.context.runner.WebApplicationContextRunner
 import org.springframework.scheduling.config.CronTask
 import org.springframework.scheduling.config.ScheduledTaskHolder
 import org.springframework.scheduling.support.SimpleTriggerContext
@@ -23,10 +24,21 @@ class ImportSchedulingTest {
         .withUserConfiguration(ImportScheduling::class.java, RecordingJob::class.java)
 
     @Test
-    fun `automatic imports are disabled by default`() {
+    fun `scheduled imports are disabled by default`() {
         runner.run { context ->
             assertThat(context.getBeansOfType(ScheduledTaskHolder::class.java)).isEmpty()
         }
+    }
+
+    @Test
+    fun `initial import is absent in CLI mode and can be disabled for the server`() {
+        ApplicationContextRunner().withUserConfiguration(InitialImport::class.java).run {
+            assertThat(it.getBeansOfType(InitialImport::class.java)).isEmpty()
+        }
+        WebApplicationContextRunner().withUserConfiguration(InitialImport::class.java)
+            .withPropertyValues("import.initial.enabled=false").run {
+                assertThat(it.getBeansOfType(InitialImport::class.java)).isEmpty()
+            }
     }
 
     @Test

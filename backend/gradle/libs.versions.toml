@@ -1,4 +1,6 @@
 [versions]
+commons-csv = "1.14.1"
+poi = "6.0.1"
 spring-boot = "4.2.1"
 kotlin = "2.4.21"
 
@@ -8,4 +10,6 @@ kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-spring = { id = "org.jetbrains.kotlin.plugin.spring", version.ref = "kotlin" }
 
 [libraries]
+commons-csv = { module = "org.apache.commons:commons-csv", version.ref = "commons-csv" }
+poi-ooxml = { module = "org.apache.poi:poi-ooxml", version.ref = "poi" }
 spring-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }

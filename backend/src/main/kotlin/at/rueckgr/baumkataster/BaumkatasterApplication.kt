@@ -16,7 +16,7 @@ fun main(args: Array<String>) {
     if (args[0] != "import" || args.size !in 2..3 || args[1].startsWith("-") ||
         (args.size == 3 && args[2] != "--dry-run")
     ) {
-        System.err.println("Usage: import WIEN|ALL [--dry-run]")
+        System.err.println("Usage: import WIEN|GRAZ|LINZ|INNSBRUCK|ALL [--dry-run]")
         exitProcess(2)
     }
     runApplication<BaumkatasterApplication>("--import.enabled=false", "--spring.main.web-application-type=none").use { context ->

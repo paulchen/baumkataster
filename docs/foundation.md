@@ -37,6 +37,8 @@ local use. Production routing, TLS, backups and rollout belong to the release mi
 | `DB_PASSWORD` | Initial application role password and JDBC credential |
 | `BACKEND_PORT` | Host loopback port, defaults to 8080 |
 | `BACKEND_TAG` | GHCR tag, defaults to `latest`. The local build override ignores this value. |
+| `IMPORT_INITIAL_ENABLED` | Populate missing municipalities on server startup. Defaults to `true`. |
+| `IMPORT_ENABLED` | Run scheduled refreshes. Defaults to `false`. |
 | `DB_URL` | JDBC URL supplied to the backend by Compose |
 | `DB_USER` | JDBC role, defaults to baumkataster |
 | `SPRING_PROFILES_ACTIVE` | Compose selects prod for structured logging. Local Gradle runs default to dev. |
@@ -50,7 +52,7 @@ Gradle does not read the Compose .env file.
 
 ## Imports
 
-[Import operations](imports.md) covers the Vienna feed, command-line usage,
+[Import operations](imports.md) covers all four municipal feeds, command-line usage,
 validation and the opt-in monthly schedule.
 
 ## Storage and migrations
@@ -58,12 +60,12 @@ validation and the opt-in monthly schedule.
 The PostgreSQL 17 / PostGIS 3.6 image initializes the extension on an empty
 volume. The bootstrap script creates a non-superuser login that owns the
 application schema. Flyway keeps its history in that schema. Add new numbered
-migrations under `backend/src/main/resources/db/migration/` after V3.
+migrations under `backend/src/main/resources/db/migration/` after V4.
 Leave previously applied migrations unchanged.
 
 | Table | Invariants |
 | --- | --- |
-| `data_source` | One row per municipality. V3 enables WIEN. GRAZ, LINZ and INNSBRUCK remain disabled. |
+| `data_source` | One row per municipality. V3 enables WIEN. V4 enables GRAZ, LINZ and INNSBRUCK, and adds source dates, minimum record counts and a measurement estimate flag. |
 | `tree` | A generated ID and a unique pair of source and external ID. Unknown measurements are nullable. Use equal bounds for exact measurements and preserve source text or JSON where needed. |
 | `import_run` | Per-source counts and status, including dry runs. Only one running import per source. A finished run has a completion time. |
 
@@ -85,7 +87,9 @@ SELECT count(*) FROM baumkataster.tree
 WHERE location && ST_MakeEnvelope(16.36, 48.20, 16.38, 48.22, 4326);
 ```
 
-The initial tree count is zero. To check persistence, run
+Flyway creates an empty tree table. The server then starts the
+[initial import](imports.md#initial-import) in the background by default.
+To check persistence after it finishes, run
 `docker compose down`, repeat the startup command for your chosen image source and inspect
 the migration history again. Keep the named volume. Adding `-v` to the
 down command would delete it.

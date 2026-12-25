@@ -13,7 +13,10 @@ import org.testcontainers.utility.DockerImageName
 
 @Testcontainers
 @DirtiesContext
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = ["import.initial.enabled=false"],
+)
 abstract class PostgisTest {
     companion object {
         @Container

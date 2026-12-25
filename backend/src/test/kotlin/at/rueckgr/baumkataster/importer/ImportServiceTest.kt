@@ -5,14 +5,21 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.springframework.boot.SpringApplication
+import org.springframework.boot.context.event.ApplicationReadyEvent
+import org.springframework.boot.test.context.runner.WebApplicationContextRunner
+import org.springframework.core.task.TaskExecutor
 import java.net.URI
+import java.time.Duration
+import java.time.LocalDate
+import java.util.function.Supplier
 
 class ImportServiceTest : PostgisTest() {
     private val feed = object : TreeImporter {
         override val sourceId = "WIEN"
-        override fun read(source: URI, consume: (ImportedTree) -> Unit): Int {
+        override fun read(source: URI, consume: (ImportedTree) -> Unit): Snapshot {
             rows.forEach(consume)
-            return rows.size
+            return Snapshot(rows.size)
         }
     }
 
@@ -24,12 +31,100 @@ class ImportServiceTest : PostgisTest() {
     @BeforeEach
     fun setup() {
         jdbc.execute("TRUNCATE tree, import_run")
-        jdbc.update("UPDATE data_source SET last_successful_import_at=NULL, extent=NULL")
+        jdbc.update("UPDATE data_source SET enabled=(id='WIEN'), last_successful_import_at=NULL, extent=NULL, source_date=NULL")
     }
 
     private fun snapshot() = jdbc.queryForList(
         "SELECT id, external_id, planting_year, updated_at FROM tree ORDER BY id",
     )
+
+    @Test
+    fun `server readiness queues the initial import by default without blocking startup`() {
+        val tasks = mutableListOf<Runnable>()
+        WebApplicationContextRunner()
+            .withUserConfiguration(InitialImport::class.java)
+            .withBean(ImportService::class.java, Supplier { service })
+            .withBean("applicationTaskExecutor", TaskExecutor::class.java, Supplier { TaskExecutor { tasks.add(it) } })
+            .run { context ->
+                assertThat(tasks).isEmpty()
+                context.publishEvent(ApplicationReadyEvent(SpringApplication(), emptyArray(), context, Duration.ZERO))
+                assertThat(snapshot()).isEmpty()
+                tasks.single().run()
+                assertThat(snapshot()).hasSize(10)
+            }
+    }
+
+    @Test
+    fun `initial import ignores previews, retries failures and skips successful cities on restart`() {
+        service.run("WIEN", dryRun = true)
+        val valid = rows
+        rows = emptyList()
+        assertThrows<IllegalStateException> { service.importMissing() }
+        rows = valid
+        service.importMissing()
+        assertThat(snapshot()).hasSize(10)
+        service.importMissing()
+        assertThat(jdbc.queryForList("SELECT status FROM import_run ORDER BY id", String::class.java))
+            .containsExactly("succeeded", "failed", "succeeded")
+    }
+
+    @Test
+    fun `initial import fills only missing cities and leaves existing data without history alone`() {
+        jdbc.update("UPDATE data_source SET enabled=true WHERE id='GRAZ'")
+        jdbc.update("INSERT INTO tree(source_id,external_id,location) VALUES ('GRAZ','1','SRID=4326;POINT(15 47)')")
+        val graz = object : TreeImporter by feed {
+            override val sourceId = "GRAZ"
+        }
+        val coordinator = ImportService(jdbc.dataSource!!, listOf(feed, graz), 0.1, 0.1)
+        coordinator.importMissing()
+        assertThat(snapshot()).hasSize(11)
+        jdbc.execute("TRUNCATE tree")
+        jdbc.update("UPDATE data_source SET enabled=false WHERE id='GRAZ'")
+        coordinator.importMissing()
+        assertThat(snapshot()).isEmpty()
+        jdbc.update("UPDATE data_source SET enabled=false")
+        coordinator.importMissing()
+        assertThat(jdbc.queryForList("SELECT source_id FROM import_run", String::class.java)).containsExactly("WIEN")
+    }
+
+    @Test
+    fun `a failed city keeps its trees while later sources finish and ALL reports failure`() {
+        jdbc.update("UPDATE data_source SET enabled=true WHERE id='GRAZ'")
+        jdbc.update("INSERT INTO tree(source_id,external_id,location) VALUES ('GRAZ','1','SRID=4326;POINT(15 47)')")
+        val shortFeed = object : TreeImporter by feed {
+            override val sourceId = "GRAZ"
+        }
+        val coordinator = ImportService(jdbc.dataSource!!, listOf(feed, shortFeed), 0.1, 0.1)
+        val error = assertThrows<IllegalStateException> { coordinator.importAll() }
+        assertThat(error.message).contains("GRAZ", "expected at least 15000")
+        assertThat(jdbc.queryForList("SELECT status FROM import_run ORDER BY id", String::class.java))
+            .containsExactly("failed", "succeeded")
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM tree WHERE source_id='WIEN'", Int::class.java)).isEqualTo(10)
+        assertThat(jdbc.queryForObject("SELECT ST_AsText(location) FROM tree WHERE source_id='GRAZ'", String::class.java))
+            .isEqualTo("POINT(15 47)")
+    }
+
+    @Test
+    fun `decimal measurements survive staging and source dates change only on a real run`() {
+        val datedFeed = object : TreeImporter by feed {
+            override fun read(source: URI, consume: (ImportedTree) -> Unit): Snapshot {
+                val value = "5.75".toBigDecimal()
+                consume(rows.first().copy(height = value.asMeasurement(), circumference = value))
+                return Snapshot(1, LocalDate.of(2026, 7, 1))
+            }
+        }
+        val coordinator = ImportService(jdbc.dataSource!!, listOf(datedFeed), 0.1, 0.1)
+        val date = "SELECT source_date::text FROM data_source WHERE id='WIEN'"
+        coordinator.run("ALL", dryRun = true)
+        assertThat(jdbc.queryForObject(date, String::class.java)).isNull()
+        coordinator.importAll()
+        assertThat(jdbc.queryForObject(date, String::class.java)).isEqualTo("2026-07-01")
+        assertThat(jdbc.queryForObject(
+            "SELECT height_min_m=5.75 AND height_max_m=5.75 AND trunk_circumference_cm=5.75 FROM tree",
+            Boolean::class.java,
+        )).isTrue()
+        assertThat(coordinator.run("WIEN")["WIEN"]?.unchanged).isEqualTo(1)
+    }
 
     @Test
     fun `dry run previews changes and repeat import preserves IDs and timestamps`() {
@@ -92,6 +187,9 @@ class ImportServiceTest : PostgisTest() {
             connection.createStatement().use { statement ->
                 statement.execute("SELECT pg_advisory_lock(6312, hashtext('WIEN'))")
                 try {
+                    service.importMissing()
+                    assertThat(jdbc.queryForList("SELECT status FROM import_run", String::class.java))
+                        .containsExactly("running")
                     assertThrows<IllegalStateException> { service.importAll() }
                 } finally {
                     statement.execute("SELECT pg_advisory_unlock(6312, hashtext('WIEN'))")

@@ -1,6 +1,7 @@
 package at.rueckgr.baumkataster.importer
 
 import org.springframework.jdbc.core.JdbcTemplate
+import java.time.LocalDate
 
 /** Scoped to one Postgres session and one municipality. */
 internal class TreeStaging(private val db: JdbcTemplate, private val source: String) {
@@ -59,7 +60,7 @@ internal class TreeStaging(private val db: JdbcTemplate, private val source: Str
         { row, _ -> ImportResult(received, rejected, row.getInt(1), row.getInt(2), row.getInt(3)) }, source,
     )
 
-    fun applyChanges() {
+    fun applyChanges(sourceDate: LocalDate?) {
         db.update(
             """UPDATE tree t SET (${columns.joinToString()}) = ($values), updated_at=now()
                FROM staged_tree s WHERE t.source_id=? AND t.external_id=s.external_id
@@ -73,10 +74,10 @@ internal class TreeStaging(private val db: JdbcTemplate, private val source: Str
         )
         db.update("DELETE FROM tree t WHERE t.source_id=? AND $absent", source)
         db.update(
-            """UPDATE data_source SET last_successful_import_at=clock_timestamp(),
+            """UPDATE data_source SET source_date=?, last_successful_import_at=clock_timestamp(),
                extent=(SELECT ST_MakeEnvelope(ST_XMin(box), ST_YMin(box), ST_XMax(box), ST_YMax(box), 4326)
                        FROM (SELECT ST_Extent(location) AS box FROM tree WHERE source_id=?) bounds)
-               WHERE id=?""", source, source,
+               WHERE id=?""", sourceDate, source, source,
         )
     }
 }

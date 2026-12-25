@@ -19,11 +19,11 @@ class FoundationTest : PostgisTest() {
         assertThat(jdbc.queryForList(
             "SELECT version FROM flyway_schema_history WHERE success AND type = 'SQL'",
             String::class.java,
-        )).contains("1", "2", "3")
+        )).contains("1", "2", "3", "4")
         assertThat(jdbc.queryForList("SELECT id FROM data_source", String::class.java))
             .containsExactlyInAnyOrder("WIEN", "GRAZ", "LINZ", "INNSBRUCK")
         assertThat(jdbc.queryForList("SELECT id FROM data_source WHERE enabled", String::class.java))
-            .containsExactly("WIEN")
+            .containsExactlyInAnyOrder("WIEN", "GRAZ", "LINZ", "INNSBRUCK")
     }
 
     @Test
