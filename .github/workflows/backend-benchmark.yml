@@ -1,0 +1,41 @@
+name: Backend benchmark
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * 1' # Monday at 04:17 UTC
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Remove the branch override when the backend lands on master.
+          ref: modernization
+          persist-credentials: false
+
+      - name: Test benchmark checks and reporting
+        run: python3 -m unittest discover -s backend/benchmark
+
+      - name: Benchmark the local backend with 300,000 synthetic trees
+        run: |
+          # Report the checkout, since the triggering SHA and ref can point to master.
+          benchmark_sha=$(git rev-parse HEAD)
+          printf 'Benchmarking `modernization` at `%s`.\n\n' "$benchmark_sha" >> "$GITHUB_STEP_SUMMARY"
+          GITHUB_SHA="$benchmark_sha" GITHUB_REF=refs/heads/modernization \
+            backend/benchmark/run.sh \
+              --json "$RUNNER_TEMP/benchmark.json" \
+              --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload benchmark results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-benchmark
+          path: ${{ runner.temp }}/benchmark.json
+          if-no-files-found: error
+          retention-days: 90
