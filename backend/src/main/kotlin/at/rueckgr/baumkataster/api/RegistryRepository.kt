@@ -3,17 +3,27 @@ package at.rueckgr.baumkataster.api
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.stereotype.Repository
+import java.time.Instant
 import java.time.LocalDate
 
 @Repository
 class RegistryRepository(private val db: JdbcTemplate) {
+    // The importer commits each city's timestamp and trees together, including CLI imports.
+    fun snapshot(): List<Pair<String, Instant?>> = db.query(
+        "SELECT id, last_successful_import_at FROM data_source WHERE enabled ORDER BY id",
+        { row, _ -> row.getString("id") to row.getTimestamp("last_successful_import_at")?.toInstant() },
+    )
+
+    // The caller rejects overflow. Only a complete result needs to be in ID order.
     fun markers(box: BoundingBox, limit: Int): List<TreeMarker> = db.query(
         """
-        SELECT t.id, t.source_id, ST_X(t.location) AS longitude, ST_Y(t.location) AS latitude,
-               t.height_min_m, t.height_max_m
-        FROM tree t JOIN data_source d ON d.id = t.source_id
-        WHERE d.enabled AND ST_Intersects(t.location, ST_MakeEnvelope(?, ?, ?, ?, 4326))
-        ORDER BY t.id LIMIT ?
+        SELECT * FROM (
+            SELECT t.id, t.source_id, ST_X(t.location) AS longitude, ST_Y(t.location) AS latitude,
+                   t.height_min_m, t.height_max_m
+            FROM tree t JOIN data_source d ON d.id = t.source_id
+            WHERE d.enabled AND ST_Intersects(t.location, ST_MakeEnvelope(?, ?, ?, ?, 4326))
+            LIMIT ?
+        ) candidates ORDER BY id
         """,
         { row, _ ->
             TreeMarker(

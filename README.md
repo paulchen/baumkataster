@@ -42,6 +42,14 @@ access. GitHub defaults new packages to private. For private images, sign in
 to `ghcr.io` with an account that has package read access before pulling.
 See [GitHub's registry guide](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry).
 
+## Backend benchmarks on GitHub
+
+The separate [Backend benchmark workflow](.github/workflows/backend-benchmark.yml)
+runs on Mondays at 04:17 UTC and on demand. For a pre-release check, go to
+**Actions → Backend benchmark → Run workflow** and select the release branch.
+The [benchmark guide](docs/performance.md#github-actions) covers activation,
+the job summary and the downloadable JSON report.
+
 ## Start locally
 
 Install Docker Engine with BuildKit and Docker Compose v2 or newer. Run the
@@ -112,7 +120,10 @@ curl -fsS 'http://127.0.0.1:8080/api/v1/trees?bbox=16.369,48.207,16.377,48.211'
 ```
 
 Supply `bbox` in **west,south,east,north** order, with longitude first.
-See the [API guide](docs/api.md) for tree details and error responses.
+Explore the running backend in [Swagger UI](http://127.0.0.1:8080/swagger-ui.html)
+or download its [OpenAPI document](http://127.0.0.1:8080/v3/api-docs).
+See the [API guide](docs/api.md) for caching, limits and examples.
+Run `backend/benchmark/run.sh` for an [isolated load test](docs/performance.md).
 
 ## Import municipal trees
 

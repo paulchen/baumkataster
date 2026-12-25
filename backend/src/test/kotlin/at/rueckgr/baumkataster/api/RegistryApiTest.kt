@@ -66,11 +66,15 @@ class RegistryApiTest : PostgisTest() {
     @AfterEach
     fun closeClient() = client.close()
 
-    private fun get(path: String, status: Int = 200): JsonNode {
-        val request = HttpRequest.newBuilder(URI("http://127.0.0.1:$port/api/v1/$path"))
+    private fun request(path: String, etag: String? = null): HttpResponse<String> {
+        val request = HttpRequest.newBuilder(URI("http://127.0.0.1:$port/$path"))
             .header("Accept", "application/json")
-            .build()
-        val response = client.send(request, HttpResponse.BodyHandlers.ofString())
+        if (etag != null) request.header("If-None-Match", etag)
+        return client.send(request.build(), HttpResponse.BodyHandlers.ofString())
+    }
+
+    private fun get(path: String, status: Int = 200): JsonNode {
+        val response = request("api/v1/$path")
         assertThat(response.statusCode()).describedAs("GET $path").isEqualTo(status)
         val type = response.headers().firstValue("Content-Type").orElse("")
         val body = json.readTree(response.body())
@@ -83,6 +87,65 @@ class RegistryApiTest : PostgisTest() {
             assertThat(body.path("detail").asString("")).isNotBlank()
         }
         return body
+    }
+
+    @Test
+    fun `OpenAPI documents only registry routes with their JSON types and errors`() {
+        val response = request("v3/api-docs")
+        assertThat(response.statusCode()).isEqualTo(200)
+        val spec = json.readTree(response.body())
+        val paths = spec.path("paths")
+        val schemas = mapOf(
+            "trees" to "TreeList", "trees/{id}" to "TreeDetails",
+            "municipalities" to "MunicipalityList", "municipalities/{id}" to "Municipality",
+        )
+        assertThat(paths.size()).isEqualTo(schemas.size)
+        for ((path, model) in schemas) {
+            val responses = paths.path("/api/v1/$path").at("/get/responses")
+            assertThat(responses.at("/200/content/application~1json/schema/\$ref").asString())
+                .isEqualTo("#/components/schemas/$model")
+            assertThat(responses.has("304")).isTrue()
+            assertThat(responses.at("/200/headers").has("ETag")).isTrue()
+        }
+        assertThat(spec.at("/components/schemas/TreeList/properties/trees/maxItems").asInt()).isEqualTo(5000)
+        val markers = paths.path("/api/v1/trees").path("get")
+        assertThat(markers.at("/parameters/0/name").asString()).isEqualTo("bbox")
+        assertThat(markers.at("/parameters/0/required").asBoolean()).isTrue()
+        assertThat(markers.at("/responses/422/content").has("application/problem+json")).isTrue()
+        assertThat(spec.at("/components/schemas/TreeMarker/properties/heightMinM/type").values().map { it.asString() })
+            .containsExactlyInAnyOrder("number", "null")
+    }
+
+    @Test
+    fun `all four resources support HTTP revalidation and return no body on a match`() {
+        jdbc.update("INSERT INTO tree(source_id,external_id,location) VALUES ('WIEN','a','SRID=4326;POINT(16.37 48.21)')")
+        for (path in listOf("trees?bbox=16,48,17,49", "trees/1", "municipalities", "municipalities/WIEN")) {
+            val response = request("api/v1/$path")
+            val tag = response.headers().firstValue("ETag").orElseThrow()
+            assertThat(tag).startsWith("W/")
+            assertThat(response.headers().firstValue("Cache-Control").orElseThrow()).contains("no-cache")
+            val checked = request("api/v1/$path", tag)
+            assertThat(checked.statusCode()).isEqualTo(304)
+            assertThat(checked.body()).isEmpty()
+            assertThat(checked.headers().firstValue("ETag").orElseThrow()).isEqualTo(tag)
+        }
+    }
+
+    @Test
+    fun `map cache follows committed snapshots and enabled cities across database sessions`() {
+        jdbc.update("INSERT INTO tree(source_id,external_id,location) VALUES ('WIEN','a','SRID=4326;POINT(16.37 48.21)')")
+        jdbc.update("UPDATE data_source SET last_successful_import_at=now()")
+        val path = "api/v1/trees?bbox=16,48,17,49"
+        val first = request(path)
+        val tag = first.headers().firstValue("ETag").orElseThrow()
+        assertThat(request(path, tag).statusCode()).isEqualTo(304)
+        jdbc.update("UPDATE tree SET height_min_m=7 WHERE id=1")
+        jdbc.update("UPDATE data_source SET last_successful_import_at=now() WHERE id='WIEN'")
+        val changed = request(path, tag)
+        assertThat(changed.statusCode()).isEqualTo(200)
+        assertThat(json.readTree(changed.body()).at("/trees/0/heightMinM").asInt()).isEqualTo(7)
+        jdbc.update("UPDATE data_source SET enabled=false WHERE id='WIEN'")
+        assertThat(get("trees?bbox=16,48,17,49").path("trees").size()).isZero()
     }
 
     @Test
@@ -212,6 +275,10 @@ class RegistryApiTest : PostgisTest() {
         val path = "trees?bbox=16,48,17,49"
         assertThat(get(path).path("trees").size()).isEqualTo(5000)
         jdbc.update("INSERT INTO tree(source_id,external_id,location) VALUES ('WIEN','a','SRID=4326;POINT(16.37 48.21)')")
+        jdbc.update("UPDATE data_source SET last_successful_import_at=now() WHERE id='WIEN'")
         assertThat(get(path, 422).path("detail").asString()).contains("Zoom in")
+        get(path, 422)
+        jdbc.update("UPDATE data_source SET enabled=false WHERE id='WIEN'")
+        assertThat(get(path).path("trees").size()).isZero()
     }
 }

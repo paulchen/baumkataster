@@ -21,6 +21,14 @@ spring:
 
 server:
   shutdown: graceful
+  compression:
+    enabled: true
+    mime-types: application/json
+
+springdoc:
+  paths-to-match: /api/v1/**
+  swagger-ui:
+    disable-swagger-default-url: true
 
 management:
   endpoints:

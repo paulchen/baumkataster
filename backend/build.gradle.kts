@@ -22,6 +22,8 @@ dependencies {
     implementation(platform(libs.spring.bom))
     implementation(libs.commons.csv)
     implementation(libs.poi.ooxml)
+    implementation(libs.springdoc.ui)
+    implementation("com.github.ben-manes.caffeine:caffeine")
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-actuator")

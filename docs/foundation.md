@@ -38,6 +38,7 @@ local use. Production routing, TLS, backups and rollout belong to the release mi
 | `POSTGRES_PASSWORD` | Initial administrator password, supplied only to the database container |
 | `DB_PASSWORD` | Initial application role password and JDBC credential |
 | `BACKEND_PORT` | Host loopback port, defaults to 8080 |
+| `API_MAX_MARKERS` | Maximum markers per viewport, from 1 to 10,000. Defaults to 5,000. Larger results return HTTP 422. |
 | `BACKEND_TAG` | GHCR tag, defaults to `latest`. The local build override ignores this value. |
 | `IMPORT_INITIAL_ENABLED` | Populate missing municipalities on server startup. Defaults to `true`. |
 | `IMPORT_ENABLED` | Run scheduled refreshes. Defaults to `false`. |

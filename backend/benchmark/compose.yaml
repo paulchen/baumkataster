@@ -1,0 +1,6 @@
+services:
+  backend:
+    image: ${COMPOSE_PROJECT_NAME}:test
+    restart: "no"
+  database:
+    restart: "no"

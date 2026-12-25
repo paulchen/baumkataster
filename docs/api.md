@@ -14,8 +14,13 @@ base=http://127.0.0.1:8080/api/v1
 | `GET /trees?bbox=west,south,east,north` | Map markers from all enabled municipalities, ordered by tree ID |
 | `GET /trees/{id}` | Normalized details for a selected marker |
 
-A successful request returns HTTP 200 with `application/json`. Examples below
-use a synthetic tree. IDs and results depend on the local database.
+The [Swagger UI](http://127.0.0.1:8080/swagger-ui.html) lets you try each
+request. Springdoc generates the OpenAPI 3.1 document at
+[`/v3/api-docs`](http://127.0.0.1:8080/v3/api-docs). The `maxItems` value
+on `TreeList.trees` reflects the running server's marker limit.
+
+An ordinary successful request returns HTTP 200 with `application/json`.
+Examples below use a synthetic tree. IDs and results depend on the local database.
 
 ## Map markers
 
@@ -48,9 +53,27 @@ sends latitude first, so swap the coordinates in each pair when migrating.
 ```
 
 An empty view returns `{"trees":[]}`. This can happen while the
-[initial import](imports.md#initial-import) is still running. A view with
-more than 5,000 trees returns HTTP 422. Ask the user to zoom in before
+[initial import](imports.md#initial-import) is still running. A view above
+the configured limit (5,000 trees by default) returns HTTP 422. Ask the user to zoom in before
 requesting markers again. Successful responses include every matching point.
+
+## Reusing responses
+
+All four routes return a weak `ETag` and `Cache-Control: no-cache`.
+Clients can store the body and must revalidate it before reuse. Send the
+tag verbatim in `If-None-Match` on a subsequent request to the same URL.
+On HTTP 304, reuse the stored body. On HTTP 200, replace both the body
+and the tag. A change to another tree outside a viewport need not change
+the tag for that viewport.
+
+```sh
+tag=$(curl -fsS -D - -o /dev/null "$base/municipalities" | tr -d '\r' | awk 'tolower($1)=="etag:" {print $2}')
+curl -i -H "If-None-Match: $tag" "$base/municipalities"
+```
+
+Clients that accept gzip can receive compressed JSON for larger responses.
+Use `curl --compressed` to request and decode it. See the
+[performance guide](performance.md) for server cache behaviour.
 
 ## Tree details
 

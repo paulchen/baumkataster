@@ -23,6 +23,7 @@ services:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: prod
+      API_MAX_MARKERS: ${API_MAX_MARKERS:-5000}
       IMPORT_INITIAL_ENABLED: ${IMPORT_INITIAL_ENABLED:-true}
       IMPORT_ENABLED: ${IMPORT_ENABLED:-false}
       IMPORT_CRON:
