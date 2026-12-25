@@ -1,8 +1,8 @@
 # Baumkataster
 
 The new Kotlin service stores municipal tree data in PostgreSQL with PostGIS.
-M1 provides the database, migrations, health endpoint and integration tests.
-Imports and the public tree API are planned for M2 and M3.
+It supports manual and scheduled imports from Vienna's public tree registry.
+The public tree API is planned for M3.
 
 | Path | Purpose |
 | --- | --- |
@@ -91,3 +91,22 @@ docker compose down
 
 The last command retains the database volume. See the [foundation guide](docs/foundation.md)
 for Gradle tests, database inspection and configuration.
+
+## Import Vienna trees
+
+Run these commands from the repository root with the passwords configured
+above. The local override uses the code in this checkout, including changes
+on the modernization branch that have not yet been published to GHCR.
+
+```sh
+docker compose -f compose.yaml -f compose.local.yaml run --rm backend import WIEN --dry-run
+docker compose -f compose.yaml -f compose.local.yaml run --rm backend import WIEN
+```
+
+The first command validates a complete snapshot and logs proposed changes.
+The second applies them to the shared database. Scheduling is off by default.
+See [import operations](docs/imports.md) for the schedule, limits and run history.
+
+Datenquelle: Stadt Wien – [data.wien.gv.at](https://data.wien.gv.at/)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+The importer normalizes measurements, names and locations.

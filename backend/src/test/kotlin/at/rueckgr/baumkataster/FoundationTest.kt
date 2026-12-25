@@ -3,55 +3,27 @@ package at.rueckgr.baumkataster
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.dao.DataIntegrityViolationException
-import org.springframework.jdbc.core.JdbcTemplate
-import org.springframework.test.context.DynamicPropertyRegistry
-import org.springframework.test.context.DynamicPropertySource
 import org.springframework.transaction.annotation.Transactional
-import org.testcontainers.junit.jupiter.Container
-import org.testcontainers.junit.jupiter.Testcontainers
-import org.testcontainers.postgresql.PostgreSQLContainer
-import org.testcontainers.utility.DockerImageName
 import tools.jackson.databind.json.JsonMapper
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 
-@Testcontainers
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-class FoundationTest {
-    companion object {
-        @Container
-        @JvmStatic
-        val database = PostgreSQLContainer(
-            DockerImageName.parse("postgis/postgis:17-3.6").asCompatibleSubstituteFor("postgres"),
-        )
-
-        @DynamicPropertySource
-        @JvmStatic
-        fun databaseProperties(registry: DynamicPropertyRegistry) {
-            registry.add("spring.datasource.url", database::getJdbcUrl)
-            registry.add("spring.datasource.username", database::getUsername)
-            registry.add("spring.datasource.password", database::getPassword)
-        }
-    }
-
-    @Autowired
-    lateinit var jdbc: JdbcTemplate
-
+class FoundationTest : PostgisTest() {
     @Test
     fun `Flyway installs registry and municipalities in PostGIS`() {
         assertThat(jdbc.queryForObject("SELECT postgis_version()", String::class.java)).startsWith("3.")
         assertThat(jdbc.queryForList(
             "SELECT version FROM flyway_schema_history WHERE success AND type = 'SQL'",
             String::class.java,
-        )).contains("1", "2")
+        )).contains("1", "2", "3")
         assertThat(jdbc.queryForList("SELECT id FROM data_source", String::class.java))
             .containsExactlyInAnyOrder("WIEN", "GRAZ", "LINZ", "INNSBRUCK")
+        assertThat(jdbc.queryForList("SELECT id FROM data_source WHERE enabled", String::class.java))
+            .containsExactly("WIEN")
     }
 
     @Test

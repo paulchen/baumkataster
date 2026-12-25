@@ -23,6 +23,12 @@ services:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: prod
+      IMPORT_ENABLED: ${IMPORT_ENABLED:-false}
+      IMPORT_CRON:
+      IMPORT_TIMEZONE:
+      IMPORT_VIENNA_PAGE_SIZE:
+      IMPORT_MAX_REMOVAL_FRACTION:
+      IMPORT_MAX_REJECTION_FRACTION:
       DB_URL: jdbc:postgresql://database:5432/baumkataster
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
     ports:

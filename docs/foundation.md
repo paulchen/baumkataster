@@ -48,19 +48,24 @@ in the shell. Run `./gradlew bootRun` from `backend/`. The dev profile
 binds to loopback and defaults to `jdbc:postgresql://localhost:5432/baumkataster`.
 Gradle does not read the Compose .env file.
 
+## Imports
+
+[Import operations](imports.md) covers the Vienna feed, command-line usage,
+validation and the opt-in monthly schedule.
+
 ## Storage and migrations
 
 The PostgreSQL 17 / PostGIS 3.6 image initializes the extension on an empty
 volume. The bootstrap script creates a non-superuser login that owns the
 application schema. Flyway keeps its history in that schema. Add new numbered
-migrations under `backend/src/main/resources/db/migration/` after V2.
+migrations under `backend/src/main/resources/db/migration/` after V3.
 Leave previously applied migrations unchanged.
 
 | Table | Invariants |
 | --- | --- |
-| `data_source` | One row per municipality. WIEN, GRAZ, LINZ and INNSBRUCK are disabled until feed and license verification in M2. |
+| `data_source` | One row per municipality. V3 enables WIEN. GRAZ, LINZ and INNSBRUCK remain disabled. |
 | `tree` | A generated ID and a unique pair of source and external ID. Unknown measurements are nullable. Use equal bounds for exact measurements and preserve source text or JSON where needed. |
-| `import_run` | Per-source counts and status. Only one running import per source. A finished run has a completion time. |
+| `import_run` | Per-source counts and status, including dry runs. Only one running import per source. A finished run has a completion time. |
 
 Locations use EPSG:4326 with **longitude first, latitude second**. A GiST
 index supports bounding boxes. The old PHP endpoint accepts a different
