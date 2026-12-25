@@ -21,7 +21,9 @@ spatial operations. Flyway applies versioned schema changes at startup.
 Tests need access to a working Docker daemon with bridge networking. Testcontainers
 starts a separate PostGIS instance with a dynamically assigned port. The suite
 checks the Spring context, migrations, municipality IDs, spatial filtering,
-coordinate validation and the HTTP health response. Compose can remain stopped.
+coordinate validation, HTTP health and the [registry API](api.md). API tests
+run against a real HTTP server with local fixtures and startup imports disabled.
+Compose can remain stopped.
 For compilation alone, run `./gradlew assemble testClasses`.
 
 ## Local configuration
@@ -70,8 +72,8 @@ Leave previously applied migrations unchanged.
 | `import_run` | Per-source counts and status, including dry runs. Only one running import per source. A finished run has a completion time. |
 
 Locations use EPSG:4326 with **longitude first, latitude second**. A GiST
-index supports bounding boxes. The old PHP endpoint accepts a different
-coordinate order. Check that conversion explicitly when adding the API.
+index supports bounding boxes. API v1 uses `west,south,east,north`. The
+old PHP endpoint uses `south,west,north,east`.
 
 Inspect a running stack from the repository root.
 

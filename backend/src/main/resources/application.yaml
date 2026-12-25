@@ -1,6 +1,9 @@
 spring:
   application:
     name: baumkataster
+  mvc:
+    problemdetails:
+      enabled: true
   profiles:
     default: dev
   datasource:

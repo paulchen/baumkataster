@@ -3,13 +3,15 @@
 The new Kotlin service stores municipal tree data in PostgreSQL with PostGIS.
 It imports trees from Vienna, Graz, Linz and Innsbruck on first startup.
 Manual refreshes and an optional monthly schedule are also available.
-The public tree API is planned for M3.
+The [read-only JSON API](docs/api.md) serves map markers, tree details
+and municipality metadata.
 
 | Path | Purpose |
 | --- | --- |
 | `backend/` | Standalone Kotlin and Spring Boot Gradle project |
 | `compose.yaml`, `compose.local.yaml`, `deployment/` | Service definitions, local build override and database initialization |
 | `docs/foundation.md` | Development, schema and troubleshooting |
+| `docs/api.md` | API v1 examples, coordinate order and response fields |
 | `BaumkatasterWien/` | Existing Android app |
 | `web/` | Existing PHP service and import scripts |
 
@@ -97,6 +99,20 @@ docker compose down
 
 The last command retains the database volume. See the [foundation guide](docs/foundation.md)
 for Gradle tests, database inspection and configuration.
+
+## Query the registry
+
+The municipality list is available during the initial import. The map query
+returns trees as each municipality finishes. Use the local build above until
+your selected GHCR image includes the API.
+
+```sh
+curl -fsS http://127.0.0.1:8080/api/v1/municipalities
+curl -fsS 'http://127.0.0.1:8080/api/v1/trees?bbox=16.369,48.207,16.377,48.211'
+```
+
+Supply `bbox` in **west,south,east,north** order, with longitude first.
+See the [API guide](docs/api.md) for tree details and error responses.
 
 ## Import municipal trees
 
