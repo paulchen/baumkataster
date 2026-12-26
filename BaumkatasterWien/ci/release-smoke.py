@@ -13,22 +13,42 @@ def shell(*args):
     return subprocess.check_output(["adb", "shell", *args], timeout=45, text=True)
 
 
-def find(label, attribute="content-desc"):
+def find_any(*selectors):
     deadline = time.monotonic() + 60
     while time.monotonic() < deadline:
         dump = shell("uiautomator", "dump", "/sdcard/registry-ui.xml")
         if "dumped" in dump:
             root = ElementTree.fromstring(shell("cat", "/sdcard/registry-ui.xml"))
-            for node in root.iter("node"):
-                if label in node.get(attribute, ""):
-                    return node
+            for label, attribute in selectors:
+                for node in root.iter("node"):
+                    if label in node.get(attribute, ""):
+                        return label, node
         time.sleep(1)
-    sys.exit(f"Timed out waiting for {label}")
+    sys.exit("Timed out waiting for " + " or ".join(label for label, _ in selectors))
+
+
+def find(label, attribute="content-desc"):
+    return find_any((label, attribute))[1]
 
 
 def tap(node):
     x, y, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
     shell("input", "tap", str((x + right) // 2), str((y + bottom) // 2))
+
+
+def zoom_to_tree_list():
+    # The tablet's first tree-level viewport can exceed the server's marker limit.
+    # The footer offers the same zoom action again on HTTP 422.
+    max_zooms = 3
+    for attempt in range(max_zooms + 1):
+        label, node = find_any(("Show list", "text"), ("Zoom in to see trees", "content-desc"))
+        if label == "Show list":
+            return
+        if attempt == max_zooms:
+            sys.exit(f"Map still requests a closer view after {max_zooms} zooms")
+        print(f"Zooming in to load trees (attempt {attempt + 1})")
+        tap(node)
+        time.sleep(2)  # Let the camera settle before checking the footer again.
 
 
 def verify(code):
@@ -61,8 +81,7 @@ def screenshots(directory):
     find("Graz", "text")
     capture("01-municipalities")
     tap(find("Graz", "text"))
-    tap(find("Zoom in to see trees"))
-    find("Show list", "text")
+    zoom_to_tree_list()
     find("Grundkarte: basemap.at", "text")
     capture("02-map")
     tap(find("Show list", "text"))
