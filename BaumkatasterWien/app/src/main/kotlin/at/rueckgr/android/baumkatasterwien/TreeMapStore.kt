@@ -45,7 +45,7 @@ internal class TreeMapStore(
     fun reset() {
         markerJob?.cancel()
         detailJob?.cancel()
-        location.cancel()
+        location.reset()
         viewport = null
         camera = null
         current.value = TreeMapState()

@@ -34,11 +34,16 @@ internal enum class LocationPhase {
     START, ASKING, LOCATING, IDLE, DENIED, DISABLED, UNAVAILABLE
 }
 
+internal data class LocationFix(val latitude: Double, val longitude: Double)
+
 internal class MapLocation(
     private val preferences: MapPreferences?,
     private val nowMillis: () -> Long = System::currentTimeMillis,
 ) {
     var phase by mutableStateOf(LocationPhase.START)
+        private set
+
+    var fix by mutableStateOf<LocationFix?>(null)
         private set
 
     private fun shouldLocateOnStart(): Boolean {
@@ -60,11 +65,13 @@ internal class MapLocation(
     }
 
     fun begin(granted: Boolean, automatic: Boolean, previouslyDenied: Boolean = false): Boolean {
+        if (!granted) fix = null
         if (automatic && !shouldLocateOnStart()) {
             if (phase == LocationPhase.START) phase = LocationPhase.IDLE
             return false
         }
         if (phase == LocationPhase.ASKING || phase == LocationPhase.LOCATING) return false
+        fix = null
         phase = when {
             granted -> LocationPhase.LOCATING
             automatic && (previouslyDenied || preferences?.permissionRequested == true) -> LocationPhase.IDLE
@@ -78,10 +85,20 @@ internal class MapLocation(
         if (phase == LocationPhase.ASKING) phase = if (granted) LocationPhase.LOCATING else LocationPhase.DENIED
     }
 
-    fun finish(result: LocationPhase, move: () -> Unit = {}) {
+    fun finish(point: LocationFix, move: (LocationFix) -> Unit) {
         if (phase != LocationPhase.LOCATING) return
-        phase = result
-        if (result == LocationPhase.IDLE) move()
+        phase = LocationPhase.IDLE
+        fix = point
+        move(point)
+    }
+
+    fun fail(error: LocationPhase) {
+        if (phase == LocationPhase.LOCATING) phase = error
+    }
+
+    fun reset() {
+        cancel()
+        fix = null
     }
 
     fun cancel() {
@@ -120,6 +137,7 @@ internal fun rememberLocate(controller: MapController, location: MapLocation): (
         )
     }
 
+    LaunchedEffect(controller, location.fix) { controller.renderLocation() }
     LifecycleStartEffect(controller.ready) {
         val ready = controller.ready
         if (ready) begin(automatic = true)
@@ -130,18 +148,18 @@ internal fun rememberLocate(controller: MapController, location: MapLocation): (
             val manager = context.getSystemService(LocationManager::class.java)
             try {
                 if (!LocationManagerCompat.isLocationEnabled(manager)) {
-                    location.finish(LocationPhase.DISABLED)
+                    location.fail(LocationPhase.DISABLED)
                 } else {
                     val point = withTimeoutOrNull(15_000) { locate(context, manager) }
-                    if (point == null) location.finish(LocationPhase.UNAVAILABLE)
-                    else location.finish(LocationPhase.IDLE) {
-                        controller.center(point.latitude, point.longitude)
+                    if (point == null) location.fail(LocationPhase.UNAVAILABLE)
+                    else location.finish(LocationFix(point.latitude, point.longitude)) {
+                        controller.center(it.latitude, it.longitude)
                     }
                 }
             } catch (_: SecurityException) {
-                location.finish(LocationPhase.DENIED)
+                location.fail(LocationPhase.DENIED)
             } catch (_: IllegalArgumentException) {
-                location.finish(LocationPhase.UNAVAILABLE)
+                location.fail(LocationPhase.UNAVAILABLE)
             }
         }
     }

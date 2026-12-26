@@ -5,8 +5,9 @@
 Follow the [Android setup](../BaumkatasterWien/README.md). The map opens on
 Austria or the last saved view. With foreground permission it tries to
 locate the user on first launch or after at least six hours away. Home
-restores the country overview. The crosshair requests another fix. Pan,
-pinch or use + and − to browse without location.
+restores the country overview. A blue dot marks the last successful fix in this
+session. It stays in place as you browse. Tap the crosshair to refresh it and
+recentre the map. Pan, pinch or use + and − to browse without location.
 
 Zoomed out, the map shows a selectable label at the centre of each imported
 municipality's extent. Labels are rendered locally. Tap a label to frame the

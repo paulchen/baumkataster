@@ -112,7 +112,10 @@ class RegistryViewModelTest {
         var moves = 0
         val first = MapLocation(prefs)
         assertFalse(first.begin(granted = true, automatic = true))
-        first.finish(LocationPhase.IDLE) { moves++ }
+        val fix = LocationFix(47.07, 15.44)
+        first.finish(fix) { moves++ }
+        first.cancel() // Browsing the map keeps the last successful fix.
+        assertEquals(fix, first.fix)
         first.begin(granted = true, automatic = true)
         assertEquals(LocationPhase.IDLE, first.phase)
         val next = MapLocation(prefs)
@@ -121,7 +124,8 @@ class RegistryViewModelTest {
         next.begin(granted = true, automatic = false)
         assertEquals(LocationPhase.LOCATING, next.phase)
         next.cancel()
-        next.finish(LocationPhase.IDLE) { moves++ }
+        next.finish(fix) { moves++ }
+        assertNull(next.fix)
         assertEquals(1, moves)
     }
 
@@ -131,7 +135,7 @@ class RegistryViewModelTest {
         val location = MapLocation(prefs) { now }
         location.begin(granted = true, automatic = true)
         assertEquals(LocationPhase.LOCATING, location.phase)
-        location.finish(LocationPhase.IDLE)
+        location.finish(LocationFix(47.07, 15.44)) {}
         now += sixHours
         location.stop()
         now += sixHours - 1
@@ -162,7 +166,8 @@ class RegistryViewModelTest {
         val store = RegistryViewModel(fake, prefs).map
         for (error in listOf(LocationPhase.DISABLED, LocationPhase.UNAVAILABLE, LocationPhase.DENIED)) {
             store.location.begin(granted = true, automatic = false)
-            store.location.finish(error) { fail("Unexpected camera change") }
+            store.location.fail(error)
+            assertNull(store.location.fix)
             assertEquals(error, store.location.phase)
             assertEquals(camera, store.camera)
         }

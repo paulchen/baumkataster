@@ -82,6 +82,7 @@ internal fun MapBackground.styleJson(): String {
           "version":8,
           "sources":{
             $sources,
+            "location":{"type":"geojson","data":{"type":"FeatureCollection","features":[]}},
             "municipalities":{"type":"geojson","data":{"type":"FeatureCollection","features":[]}},
             "trees":{"type":"geojson","data":{"type":"FeatureCollection","features":[]},
                      "cluster":true,"clusterRadius":26,"clusterMaxZoom":17}
@@ -99,7 +100,10 @@ internal fun MapBackground.styleJson(): String {
                        "icon-allow-overlap":true,"icon-ignore-placement":true}},
             {"id":"selected","type":"circle","source":"trees","filter":["==","treeId",""],
              "paint":{"circle-radius":10,"circle-opacity":0,"circle-stroke-opacity":1,
-                      "circle-stroke-width":3,"circle-stroke-color":"#ff7625"}}
+                      "circle-stroke-width":3,"circle-stroke-color":"#ff7625"}},
+            {"id":"location","type":"circle","source":"location",
+             "paint":{"circle-radius":7,"circle-color":"#1a73e8",
+                      "circle-stroke-width":2.5,"circle-stroke-color":"#ffffff"}}
           ]
         }
     """.trimIndent()

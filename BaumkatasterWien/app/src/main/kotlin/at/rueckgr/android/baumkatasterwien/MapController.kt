@@ -153,6 +153,7 @@ internal class MapController(private val store: TreeMapStore) : DefaultLifecycle
             showMunicipalities(municipalities)
             render(features)
             highlight(selected)
+            renderLocation()
             loading = false
         }
     }
@@ -169,6 +170,13 @@ internal class MapController(private val store: TreeMapStore) : DefaultLifecycle
     fun render(points: FeatureCollection?) {
         features = points
         style?.getSourceAs<GeoJsonSource>("trees")?.setGeoJson(points ?: FeatureCollection.fromFeatures(emptyList()))
+    }
+
+    fun renderLocation() {
+        val source = style?.getSourceAs<GeoJsonSource>("location") ?: return
+        val fix = store.location.fix
+        if (fix == null) source.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
+        else source.setGeoJson(Point.fromLngLat(fix.longitude, fix.latitude))
     }
 
     fun highlight(id: Long?) {
