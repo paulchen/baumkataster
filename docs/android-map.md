@@ -84,7 +84,8 @@ Identical bounds are skipped. Movement cancels pending calls and cancelled
 jobs cannot publish stale results. A 422 response prompts the user to zoom
 in before client-side clustering can begin.
 
-MapLibre clusters visible points through level 17. At level 15, tree markers
+MapLibre clusters visible points through level 16 and shows individual trees
+from level 17 onward. At level 15, tree markers
 replace the municipality labels. Rendering, clustering, counts and the list
 use every tree returned for the viewport. The app checks each detail response
 against the marker's server ID and municipality ID. IDs travel in GeoJSON as

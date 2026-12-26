@@ -65,6 +65,8 @@ internal fun cityFeatures(cities: List<Municipality>): FeatureCollection =
         }
     })
 
+internal const val CLUSTER_MAX_ZOOM = 16
+
 internal val clusterLabels = listOf(2, 3, 4, 5, 6, 7, 8, 9, 10, 25, 50, 100, 250, 500, 1000)
 
 // Labels for the base map are baked into the raster tiles. Local cluster images
@@ -85,7 +87,7 @@ internal fun MapBackground.styleJson(): String {
             "location":{"type":"geojson","data":{"type":"FeatureCollection","features":[]}},
             "municipalities":{"type":"geojson","data":{"type":"FeatureCollection","features":[]}},
             "trees":{"type":"geojson","data":{"type":"FeatureCollection","features":[]},
-                     "cluster":true,"clusterRadius":26,"clusterMaxZoom":17}
+                     "cluster":true,"clusterRadius":26,"clusterMaxZoom":$CLUSTER_MAX_ZOOM}
           },
           "layers":[
             {"id":"paper","type":"background","paint":{"background-color":"#e7eae3"}},

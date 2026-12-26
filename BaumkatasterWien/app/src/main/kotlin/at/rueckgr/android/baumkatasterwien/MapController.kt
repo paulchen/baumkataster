@@ -256,8 +256,7 @@ internal class MapController(private val store: TreeMapStore) : DefaultLifecycle
 
     fun showTree(tree: TreeDetails) {
         manualMove()
-        // At level 18 MapLibre renders individual trees, including those previously clustered.
-        center(tree.latitude, tree.longitude, maxOf(18.0, store.camera?.zoom ?: TREE_ZOOM))
+        center(tree.latitude, tree.longitude, maxOf(CLUSTER_MAX_ZOOM + 1.0, store.camera?.zoom ?: TREE_ZOOM))
     }
 
     fun center(latitude: Double, longitude: Double, zoom: Double = 16.0) {

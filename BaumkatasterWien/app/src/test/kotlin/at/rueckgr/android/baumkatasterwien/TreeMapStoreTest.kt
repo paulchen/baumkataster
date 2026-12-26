@@ -176,6 +176,9 @@ class TreeMapStoreTest {
             val layers = json.getValue("layers").jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.content }
             assertEquals(style.tiles.map { it.name }, layers.drop(1).dropLast(5))
             assertEquals(listOf("cities", "tree", "groups", "selected", "location"), layers.takeLast(5))
+            val trees = json.getValue("sources").jsonObject.getValue("trees").jsonObject
+            assertTrue(trees.getValue("cluster").jsonPrimitive.boolean)
+            assertEquals(16, trees.getValue("clusterMaxZoom").jsonPrimitive.int)
             val location = json.getValue("sources").jsonObject.getValue("location").jsonObject
             assertTrue(location.getValue("data").jsonObject.getValue("features").jsonArray.isEmpty())
             for (tile in style.tiles) {
