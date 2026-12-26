@@ -40,7 +40,12 @@ for attempt in {1..120}; do
         for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
             adb shell settings put global "$setting" 0
         done
-        ./gradlew --no-daemon :app:connectedDebugAndroidTest
+        test_options=()
+        if [[ $api == 23 ]]; then
+            # AGP fails to copy optional device files on Android 6. Standard reports are separate.
+            test_options+=("-Pandroid.enableAdditionalTestOutput=false")
+        fi
+        ./gradlew --no-daemon "${test_options[@]}" :app:connectedDebugAndroidTest
         if [[ $api == 36 ]]; then ci/upgrade.sh; fi
         exit 0
     fi
