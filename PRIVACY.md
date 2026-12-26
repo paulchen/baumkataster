@@ -9,9 +9,10 @@ enthält keine Werbung und keine Analyse- oder Absturzmelde-SDKs.
 
 ## Standort und Kartenanfragen
 
-Mit deiner Zustimmung ermittelt die App im Vordergrund beim Start und beim
-Antippen der Standorttaste jeweils einmal deinen ungefähren oder genauen
-Standort. Sie zentriert damit die Karte. Du kannst die Freigabe überspringen
+Mit deiner Zustimmung ermittelt die App im Vordergrund deinen ungefähren
+oder genauen Standort und zentriert damit die Karte. Das passiert jeweils
+einmal beim ersten Start, beim Öffnen nach mindestens sechs Stunden Pause
+oder beim Antippen der Standorttaste. Du kannst die Freigabe überspringen
 oder jederzeit in den Android-Einstellungen unter Apps → Baumkataster →
 Berechtigungen widerrufen. Die App verfolgt dich nicht im Hintergrund.
 
@@ -37,7 +38,8 @@ Betrieb des Dienstes. Daran besteht ein berechtigtes Interesse.
 ## Speicherung und Kontakt
 
 Auf dem Gerät merkt sich die App die letzte Kartenmitte mit Zoomstufe,
-den Kartenstil und ob sie schon nach der Standortfreigabe gefragt hat.
+den Kartenstil, den Zeitpunkt der letzten Nutzung und ob sie schon nach
+der Standortfreigabe gefragt hat.
 Die Ansicht kann deinem Standort entsprechen. Die App führt keinen
 Standortverlauf. Wähle **Gemeinde wählen → Gespeicherte Ansicht löschen**,
 um die Ansicht zurückzusetzen. Die Karteneinstellungen sind von der
@@ -81,7 +83,8 @@ no advertising, analytics or crash reporting SDKs.
 ### Location and network requests
 
 With your consent the app requests one approximate or precise location fix
-in the foreground at launch and each time you tap the location button.
+in the foreground on first launch, when you return after at least six hours
+away, or each time you tap the location button.
 It uses this fix to centre the map. You can skip the request or revoke
 permission in Android under Apps → Baumkataster → Permissions at any time.
 The app does not track you in the background.
@@ -106,9 +109,10 @@ the requested map and operating the service securely.
 
 ### Storage, support and your rights
 
-On your device the app remembers the last map centre, zoom, style and
-whether it has asked about location. The saved view may correspond to
-your location. The app keeps no location history. Use **Choose a municipality
+On your device the app remembers the last map centre, zoom, style,
+the time you last used the app and whether it has asked about location.
+The saved view may correspond to your location. The app keeps no location
+history. Use **Choose a municipality
 → Clear saved view** to reset the view. Map preferences are excluded from
 Android backups. Cached tiles and registry responses may reveal previous
 views. Clear app storage in Android or uninstall the app to remove these

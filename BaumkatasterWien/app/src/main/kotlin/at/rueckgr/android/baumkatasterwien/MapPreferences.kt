@@ -15,6 +15,7 @@ internal data class SavedMap(val style: String, val camera: MapCamera? = null) {
 }
 
 internal interface MapPreferences {
+    var lastUsedMillis: Long
     var permissionRequested: Boolean
     var last: SavedMap?
 }
@@ -23,6 +24,10 @@ internal interface MapPreferences {
 internal class LocalMapPreferences(private val storage: SharedPreferences) : MapPreferences {
     // M6 stored a cityId alongside the same camera and style. Drop it on the next save.
     private val json = Json { ignoreUnknownKeys = true }
+
+    override var lastUsedMillis: Long
+        get() = storage.getLong("lastUsedMillis", 0L)
+        set(value) { storage.edit { putLong("lastUsedMillis", value) } }
 
     override var permissionRequested: Boolean
         get() = storage.getBoolean("permissionRequested", false)

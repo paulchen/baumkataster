@@ -20,6 +20,25 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class MapLocationTest {
+    @Test fun recentViewSurvivesReopeningPreferencesWithoutStopCallback() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val storage = app.getSharedPreferences("recent-map", 0)
+        val prefs = LocalMapPreferences(storage)
+        val first = MapLocation(prefs) { 1_000L }
+        first.begin(granted = true, automatic = true)
+        assertEquals(LocationPhase.LOCATING, first.phase)
+        first.cancel()
+        val view = SavedMap("HYBRID", MapCamera(47.07, 15.44, 16.0))
+        prefs.last = view
+
+        val reopened = LocalMapPreferences(storage)
+        assertEquals(1_000L, reopened.lastUsedMillis)
+        val location = MapLocation(reopened) { 2_000L }
+        location.begin(granted = true, automatic = true)
+        assertEquals(LocationPhase.IDLE, location.phase)
+        assertEquals(view, reopened.last)
+    }
+
     @Test fun acceptsApproximateForegroundFixWithoutFinePermission() = runTest {
         val app = ApplicationProvider.getApplicationContext<Application>()
         shadowOf(app).denyPermissions(ACCESS_FINE_LOCATION)

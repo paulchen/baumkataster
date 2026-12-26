@@ -49,9 +49,10 @@ adb shell am start -n at.rueckgr.android.baumkataster.debug/at.rueckgr.android.b
    **Show list** (**Liste öffnen**) and select a row. Check the names,
    numbers and measurements, then dismiss the sheet. No location access
    is needed. The information button shows data sources and licences.
-3. Switch backgrounds, pan and relaunch the app. It should restore the view
-   and then centre on your location if available. To reset, open the picker
-   and choose **Clear saved view**.
+3. Switch backgrounds, pan and force-stop the app. Reopen it within six hours
+   and check that the view stays in place. Tap the location button or return
+   after at least six hours away to centre on your location if available.
+   To reset, open the picker and choose **Clear saved view**.
    See [navigation, preferences and accessibility](../docs/android-ui.md).
 4. To check recovery, remove the tunnel with
    `adb reverse --remove tcp:8080` and refresh the picker. If an existing

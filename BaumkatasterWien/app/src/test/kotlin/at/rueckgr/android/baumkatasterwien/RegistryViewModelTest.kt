@@ -13,6 +13,7 @@ class RegistryViewModelTest {
     private val b = Municipality("B", "B", measurementsEstimated = true)
     private val bounds = Viewport(1.0, 2.0, 3.0, 4.0)
     private val prefs = object : MapPreferences {
+        override var lastUsedMillis = 0L
         override var permissionRequested = false
         override var last: SavedMap? = null
     }
@@ -107,7 +108,7 @@ class RegistryViewModelTest {
         assertTrue(prefs.permissionRequested)
     }
 
-    @Test fun grantedLocationMovesOnlyOncePerLaunchAndManualMovementWins() {
+    @Test fun recentForceStopPreservesViewAndManualLocationStillWorks() {
         var moves = 0
         val first = MapLocation(prefs)
         assertFalse(first.begin(granted = true, automatic = true))
@@ -116,10 +117,43 @@ class RegistryViewModelTest {
         assertEquals(LocationPhase.IDLE, first.phase)
         val next = MapLocation(prefs)
         next.begin(granted = true, automatic = true)
+        assertEquals(LocationPhase.IDLE, next.phase)
+        next.begin(granted = true, automatic = false)
         assertEquals(LocationPhase.LOCATING, next.phase)
         next.cancel()
         next.finish(LocationPhase.IDLE) { moves++ }
         assertEquals(1, moves)
+    }
+
+    @Test fun sixHoursAreMeasuredFromLastUseAcrossWarmAndColdStarts() {
+        var now = 1_000L
+        val sixHours = 6 * 60 * 60 * 1000L
+        val location = MapLocation(prefs) { now }
+        location.begin(granted = true, automatic = true)
+        assertEquals(LocationPhase.LOCATING, location.phase)
+        location.finish(LocationPhase.IDLE)
+        now += sixHours
+        location.stop()
+        now += sixHours - 1
+        val restored = MapLocation(prefs) { now }
+        restored.begin(granted = true, automatic = true)
+        assertEquals(LocationPhase.IDLE, restored.phase)
+        restored.stop()
+        now += sixHours
+        restored.begin(granted = true, automatic = true)
+        assertEquals(LocationPhase.LOCATING, restored.phase)
+        restored.stop()
+        now += sixHours
+        val reopened = MapLocation(prefs) { now }
+        reopened.begin(granted = true, automatic = true)
+        assertEquals(LocationPhase.LOCATING, reopened.phase)
+    }
+
+    @Test fun upgradeKeepsSavedViewWithoutTimestamp() {
+        prefs.last = SavedMap("OSM", MapCamera(47.0, 15.0, 15.0))
+        val location = MapLocation(prefs)
+        location.begin(granted = true, automatic = true)
+        assertEquals(LocationPhase.IDLE, location.phase)
     }
 
     @Test fun failuresKeepSavedCameraAndAllowRetry() = runTest {

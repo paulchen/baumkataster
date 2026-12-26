@@ -8,13 +8,14 @@ see the [Android guide](../BaumkatasterWien/README.md).
 
 The map opens immediately, even while the municipality list is loading. A
 fresh install shows Austria on OpenStreetMap. A cold launch restores the last
-view and background first. If the user grants foreground location access, the
-app tries once to centre on a fix at tree level. Approximate access is
-accepted. The app explains the location request and the information that
-map requests can reveal before opening the Android permission dialog.
-Skipping leaves the current view in place. The app asks automatically only once. The location button can
-request access again. Returning from the background or rotating the screen
-does not start another automatic lookup.
+view and background first. With foreground location permission, the app
+tries once to centre at tree level on first launch or when reopened after
+at least six hours away. A quicker return keeps the view even after a
+force-stop. Approximate access is accepted. The app explains the location
+request and the information that map requests can reveal before opening
+the Android permission dialog. Skipping leaves the current view in place.
+The app asks automatically only once. The location button can request
+access again. Rotating the screen does not start another lookup.
 
 A denial, disabled services or a 15-second timeout leaves the camera in place
 and offers a link to the municipality picker. The location button also lets
@@ -57,6 +58,8 @@ names and supplied planting descriptions retain the municipality's wording.
   of any municipality. Existing M6 records keep their camera and style. The
   old city ID is ignored. The country overview fits the available screen
   again on launch.
+- A single last-use timestamp in private preferences determines when to
+  request another automatic fix.
 - One record in private preferences replaces the previous view. It can cover
   the area of a location fix. The app keeps no sequence of fixes or past views.
   Backup rules exclude the preference file from cloud and device transfer.

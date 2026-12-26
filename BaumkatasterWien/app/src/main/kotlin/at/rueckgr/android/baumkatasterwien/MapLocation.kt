@@ -28,18 +28,42 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
+import kotlin.time.Duration.Companion.hours
 
 internal enum class LocationPhase {
     START, ASKING, LOCATING, IDLE, DENIED, DISABLED, UNAVAILABLE
 }
 
-// Retained with the map across rotation. Only the prompt history persists across launches.
-internal class MapLocation(private val preferences: MapPreferences?) {
+internal class MapLocation(
+    private val preferences: MapPreferences?,
+    private val nowMillis: () -> Long = System::currentTimeMillis,
+) {
     var phase by mutableStateOf(LocationPhase.START)
         private set
 
+    private fun shouldLocateOnStart(): Boolean {
+        val prefs = preferences ?: return phase == LocationPhase.START
+        val lastUsed = prefs.lastUsedMillis
+        val now = nowMillis()
+        // Record startup too, since a force-stop can skip the stop callback.
+        prefs.lastUsedMillis = now
+        if (lastUsed == 0L) {
+            // Preserve the view on upgrade from versions without a timestamp.
+            return phase == LocationPhase.START && !prefs.permissionRequested && prefs.last == null
+        }
+        return now - lastUsed >= 6.hours.inWholeMilliseconds
+    }
+
+    fun stop() {
+        preferences?.lastUsedMillis = nowMillis()
+        if (phase == LocationPhase.LOCATING) cancel()
+    }
+
     fun begin(granted: Boolean, automatic: Boolean, previouslyDenied: Boolean = false): Boolean {
-        if (automatic && phase != LocationPhase.START) return false
+        if (automatic && !shouldLocateOnStart()) {
+            if (phase == LocationPhase.START) phase = LocationPhase.IDLE
+            return false
+        }
         if (phase == LocationPhase.ASKING || phase == LocationPhase.LOCATING) return false
         phase = when {
             granted -> LocationPhase.LOCATING
@@ -97,10 +121,9 @@ internal fun rememberLocate(controller: MapController, location: MapLocation): (
     }
 
     LifecycleStartEffect(controller.ready) {
-        if (controller.ready) begin(automatic = true)
-        onStopOrDispose {
-            if (location.phase == LocationPhase.LOCATING) location.cancel()
-        }
+        val ready = controller.ready
+        if (ready) begin(automatic = true)
+        onStopOrDispose { if (ready) location.stop() }
     }
     if (controller.ready && location.phase == LocationPhase.LOCATING) {
         LaunchedEffect(controller) {
