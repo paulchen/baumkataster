@@ -34,7 +34,7 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
-            buildConfigField("String", "API_URL", "\"http://127.0.0.1:8080/api/v1/\"")
+            buildConfigField("String", "API_URL", "\"https://android.rueckgr.at/baumkataster/api/v1/\"")
         }
         release {
             buildConfigField("String", "API_URL", "\"${if (validReleaseUrl) releaseUrl else ""}\"")

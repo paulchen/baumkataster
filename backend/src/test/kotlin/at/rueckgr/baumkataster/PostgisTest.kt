@@ -22,7 +22,7 @@ abstract class PostgisTest {
         @Container
         @JvmStatic
         val database = PostgreSQLContainer(
-            DockerImageName.parse("postgis/postgis:17-3.6").asCompatibleSubstituteFor("postgres"),
+            DockerImageName.parse("postgis/postgis:19-3.7").asCompatibleSubstituteFor("postgres"),
         )
 
         @DynamicPropertySource

@@ -52,10 +52,15 @@ the job summary and the downloadable JSON report.
 
 ## Start locally
 
+**Upgrading from PostgreSQL 17?** [Migrate your existing data](docs/foundation.md#upgrade-from-postgresql-17)
+before running `docker compose up`. PostgreSQL 19 starts with a new volume.
+
 Install Docker Engine with BuildKit and Docker Compose v2 or newer. Run the
 following commands at the repository root. On first setup, generate two local
 passwords using OpenSSL or fill in a copy of `.env.example`. Keep the same
 `.env` file for the lifetime of the database volume.
+If your checkout uses a restrictive umask, run `chmod 644 deployment/20-create-app.sh`
+so PostgreSQL can read the bootstrap script on first startup.
 
 ```sh
 if [ ! -e .env ]; then

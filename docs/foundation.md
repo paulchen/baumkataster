@@ -60,7 +60,7 @@ validation and the opt-in monthly schedule.
 
 ## Storage and migrations
 
-The PostgreSQL 17 / PostGIS 3.6 image initializes the extension on an empty
+The PostgreSQL 19 / PostGIS 3.7 image initializes the extension on an empty
 volume. The bootstrap script creates a non-superuser login that owns the
 application schema. Flyway keeps its history in that schema. Add new numbered
 migrations under `backend/src/main/resources/db/migration/` after V4.
@@ -96,6 +96,46 @@ To check persistence after it finishes, run
 `docker compose down`, repeat the startup command for your chosen image source and inspect
 the migration history again. Keep the named volume. Adding `-v` to the
 down command would delete it.
+
+### Upgrade from PostgreSQL 17
+
+Compose mounts `pgdata19` at `/var/lib/postgresql` following the
+[PostGIS image layout](https://github.com/postgis/docker-postgis#postgispostgis).
+Keep the old `pgdata` volume for rollback. The commands below transfer the
+`baumkataster` schema, including Flyway history and sequences. The new image
+installs PostGIS separately. This avoids restoring the old image's Tiger
+geocoder extension, which the new image no longer provides.
+
+Start with the **old database running**, no active imports and the same
+Compose project and `.env`. If necessary, start just `database` using the old
+Compose file first. From the repository root, stop on any error.
+
+```sh
+docker compose stop backend
+backup=$(mktemp)
+docker compose exec -T database pg_dump -U postgres -d baumkataster \
+  -Fc -n baumkataster > "$backup"
+```
+
+With the updated Compose file, start only the database. On a fresh volume,
+the bootstrap script creates the login and an empty schema. Drop that empty
+schema before restoring. If it contains objects, stop and check the target.
+
+```sh
+chmod 644 deployment/20-create-app.sh
+docker compose up -d --wait database
+docker compose exec -T database psql -U postgres -d baumkataster \
+  -c 'DROP SCHEMA baumkataster RESTRICT;' &&
+docker compose exec -T database pg_restore -U postgres -d baumkataster \
+  --single-transaction < "$backup"
+docker compose exec -T database psql -U postgres -d baumkataster \
+  -c 'ANALYZE baumkataster.tree; SELECT source_id, count(*) FROM baumkataster.tree GROUP BY source_id;'
+```
+
+Verify the counts, then [start the backend](../README.md#start-locally)
+using your usual image source. To roll back, stop the stack and restart with
+the previous Compose file and original volume. Writes made on PostgreSQL 19
+will be absent from PostgreSQL 17.
 
 ## Troubleshooting
 
