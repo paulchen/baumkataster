@@ -18,6 +18,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
+private const val PROJECT = "https://github.com/paulchen/baumkataster"
+private val sourceLinks = mapOf(
+    "WIEN" to "https://data.wien.gv.at/",
+    "GRAZ" to "https://www.data.gv.at/datasets/cb3fb7aa-4b79-41b1-aeb9-cd60d575fe92",
+    "LINZ" to "https://www.data.gv.at/datasets/f660cf3f-afa9-4816-aafb-0098a36ca57d",
+    "INNSBRUCK" to "https://www.data.gv.at/datasets/df4cc7ae-ead7-49aa-bcb8-b018f169162d",
+)
+
 @Composable
 internal fun AboutScreen(cities: List<Municipality>, close: () -> Unit) {
     var notice by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -37,10 +45,12 @@ internal fun AboutScreen(cities: List<Municipality>, close: () -> Unit) {
                 if (license != null) {
                     val resources = LocalResources.current
                     val text = remember(license, resources) {
-                        resources.openRawResource(license).bufferedReader().use { it.readText() }
+                        resources.openRawResource(license).bufferedReader().use { it.readLines().chunked(40) }
                     }
                     LazyColumn(Modifier.widthIn(max = 680.dp), contentPadding = PaddingValues(20.dp)) {
-                        item { SelectionContainer { Text(text, style = MaterialTheme.typography.bodyMedium) } }
+                        items(text) { lines ->
+                            SelectionContainer { Text(lines.joinToString("\n"), style = MaterialTheme.typography.bodyMedium) }
+                        }
                     }
                 } else {
                     val links = LocalUriHandler.current
@@ -54,13 +64,27 @@ internal fun AboutScreen(cities: List<Municipality>, close: () -> Unit) {
                                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.height(6.dp))
                             Text(stringResource(R.string.about_description))
+                            Row {
+                                TextButton(onClick = { links.openUri("$PROJECT/blob/master/PRIVACY.md") },
+                                    modifier = Modifier.weight(1f)) { Text(stringResource(R.string.privacy_policy)) }
+                                TextButton(onClick = { links.openUri("$PROJECT/issues") },
+                                    modifier = Modifier.weight(1f)) { Text(stringResource(R.string.support)) }
+                            }
                         }
-                        if (cities.isNotEmpty()) item { SectionTitle(R.string.sources) }
+                        if (cities.isNotEmpty()) item {
+                            SectionTitle(R.string.sources)
+                            Text(stringResource(R.string.data_changes))
+                        }
                         items(cities, key = { it.id }) { city ->
                             ElevatedCard(Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text(city.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-                                    LabeledValue(R.string.source, city.attribution)
+                                    val source = sourceLinks[city.id]
+                                    if (source != null && !city.attribution.isNullOrBlank()) {
+                                        TextButton(onClick = { links.openUri(source) }) { Text(city.attribution) }
+                                    } else {
+                                        LabeledValue(R.string.source, city.attribution)
+                                    }
                                     LabeledValue(R.string.licence, city.license)
                                     val locale = displayLocale()
                                     LabeledValue(R.string.snapshot, city.sourceDate?.display(locale))
@@ -79,6 +103,9 @@ internal fun AboutScreen(cities: List<Municipality>, close: () -> Unit) {
                                 Text(stringResource(R.string.basemap_credit))
                             }
                             Text(stringResource(R.string.basemap_details))
+                            TextButton(onClick = { links.openUri("https://creativecommons.org/licenses/by/4.0/") }) {
+                                Text("CC BY 4.0")
+                            }
                         }
                         item {
                             SectionTitle(R.string.privacy)
@@ -91,6 +118,8 @@ internal fun AboutScreen(cities: List<Municipality>, close: () -> Unit) {
                                 R.string.apache_notice to R.raw.apache_license,
                                 R.string.native_notice to R.raw.maplibre_native,
                                 R.string.gesture_notice to R.raw.maplibre_gestures,
+                                R.string.desugar_notice to R.raw.desugar_license,
+                                R.string.suffix_notice to R.raw.public_suffix,
                             )) {
                                 TextButton(onClick = { notice = file }) { Text(stringResource(label)) }
                             }

@@ -46,7 +46,13 @@ for attempt in {1..120}; do
             test_options+=("-Pandroid.enableAdditionalTestOutput=false")
         fi
         ./gradlew --no-daemon "${test_options[@]}" :app:connectedDebugAndroidTest
-        if [[ $api == 36 ]]; then ci/upgrade.sh; fi
+        if [[ $api == 36 ]]; then
+            ci/upgrade.sh
+            if [[ ${GITHUB_REF_TYPE:-} == branch && ${GITHUB_EVENT_NAME:-} != pull_request ]]; then
+                python3 ci/release-smoke.py screenshots "$RUNNER_TEMP/screenshots" ||
+                    echo "::warning::Screenshot capture incomplete. Review the emulator artifact."
+            fi
+        fi
         exit 0
     fi
     sleep 5

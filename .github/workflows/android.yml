@@ -100,6 +100,13 @@ jobs:
             BaumkatasterWien/app/build/reports/androidTests/
             ${{ runner.temp }}/emulator.log
           retention-days: 7
+      - name: Save English tablet screenshots for review
+        if: matrix.api == 36 && github.ref_type == 'branch' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-screenshots-36
+          path: ${{ runner.temp }}/screenshots/*.png
+          retention-days: 7
 
   sign:
     needs: [build, devices]
@@ -168,6 +175,9 @@ jobs:
           version=${GITHUB_REF_NAME#android-v}
           apk="signed/baumkataster-$version.apk"
           test -s "$apk"
+          notes=$(gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/BaumkatasterWien/metadata/release.md?ref=$GITHUB_SHA")
+          test -n "$notes"
           gh release create "$GITHUB_REF_NAME" "$apk" \
             --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Baumkataster $version" --generate-notes
+            --title "Baumkataster $version" --notes "$notes" --generate-notes

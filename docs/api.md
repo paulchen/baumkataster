@@ -29,8 +29,7 @@ curl -fsS "$base/trees?bbox=16.369,48.207,16.377,48.211"
 ```
 
 Pass exactly one `bbox` with four comma-separated WGS84 coordinates in
-decimal degrees. **Longitude comes first** at both corners. The PHP client
-sends latitude first, so swap the coordinates in each pair when migrating.
+decimal degrees. **Longitude comes first** at both corners.
 
 - West and east must lie within −180 to 180, with west less than east.
 - South and north must lie within −90 to 90, with south less than north.

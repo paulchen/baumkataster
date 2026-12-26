@@ -2,7 +2,8 @@
 
 Open this directory as its own Gradle project. The [interactive map](../docs/android-map.md)
 opens on Austria or the last saved view. Switch between
-OpenStreetMap and four basemap.at backgrounds with the layers button. The separate PHP service and import job remain unchanged.
+OpenStreetMap and four basemap.at backgrounds with the layers button.
+See [privacy and support](../PRIVACY.md) and [publication checks](../docs/publication.md).
 
 ## Build and test
 

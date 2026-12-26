@@ -1,0 +1,9 @@
+What trees line the path through the park? Choose Vienna, Graz, Linz or Innsbruck and zoom in. Tap a tree or open the list, sorted by distance from the centre of the map.
+
+Depending on the city and the record, you can see the German and scientific names, planting year, height, crown diameter and trunk circumference. Marker colours show height ranges. Tree details include the data source.
+
+Switch between OpenStreetMap and four basemap.at backgrounds, including aerial imagery and terrain. The app remembers your last view. You can clear it in the municipality picker.
+
+An internet connection is required. Location access is optional. You can pan and zoom without granting permission.
+
+Baumkataster is an independent app by Paul Staroch using public municipal records. It is not an official city service. Records can be incomplete or out of date. Open About the app for sources, licences and the last import time.

@@ -64,11 +64,37 @@ The workflow uses GitHub's built-in token. Only the publication job gets
 removes its temporary copy on exit. Gradle and the emulators run without
 the permanent key.
 
+## Private test APK
+
+Paul Staroch coordinates a seven-day private trial before tagging.
+Build the optimized release and bundle with the [verification commands](#verify-the-build)
+from the candidate checkout. Use the same release URL and version properties
+as the intended tag. In `BaumkatasterWien/` run
+
+```sh
+ci/internal-apk.sh
+```
+
+Share only `build/internal/baumkataster-test-only.apk` and its printed
+SHA-256 privately with invited testers. This is a local file, never a
+GitHub Release asset. The script signs the existing release APK with a
+fresh disposable key and discards the key on exit. Each run replaces the
+test file. Record the checksum with the trial dates.
+
+Use a spare test device or profile. This build uses the public application
+ID but a different certificate. Testers must uninstall it before installing
+a different trial build or the public APK, losing its local settings. Use
+`ci/upgrade.sh` separately to test an in-place update with a shared test key.
+Record results in the [rollout record](rollout.md).
+
 ## Publish a version
 
 1. Commit and push the Android changes, including the workflow and
    `BaumkatasterWien/ci/`. Check **Actions → Android build** on
    `modernization` and complete the [device checks](#device-checks).
+   Review [publication materials](publication.md), the [rollout record](rollout.md)
+   and [bilingual release introduction](../BaumkatasterWien/metadata/release.md).
+   Confirm the privacy link works without authentication on `master`.
 2. Check out the exact commit you want to release. Review it with
    `git log -1`. **Pushing the tag below starts public distribution.**
    For the first release, run these commands from the repository root.
@@ -81,7 +107,8 @@ the permanent key.
 3. In **Actions → Android build**, follow the tag run. Build, lint, unit
    tests and both emulator jobs must pass before signing. Approve the
    environment if configured. The final job creates the GitHub Release
-   **Baumkataster 1.0.0** with [generated notes](https://cli.github.com/manual/gh_release_create)
+   **Baumkataster 1.0.0** with the introduction from the tagged commit followed
+   by [generated notes](https://cli.github.com/manual/gh_release_create)
    and the installable file `baumkataster-1.0.0.apk`.
 4. Check the [release page](https://github.com/paulchen/baumkataster/releases).
    Download the APK under **Assets**. To verify the signing certificate,
@@ -209,4 +236,4 @@ Debug and release lint each reported zero errors and 24 warnings about
 versions, target SDK and legacy icons. The instrumentation APK compiled.
 The local API 36 software emulator lacked KVM and did not finish booting
 during the test window. Record the GitHub emulator run and physical-device
-checks separately. The installed upgrade and Play signing remain unverified.
+checks separately. The [rollout record](rollout.md) tracks later device and signing evidence.

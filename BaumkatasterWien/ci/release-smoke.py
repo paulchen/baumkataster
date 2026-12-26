@@ -5,6 +5,7 @@ import re
 import subprocess
 import sys
 import time
+from pathlib import Path
 from xml.etree import ElementTree
 
 
@@ -30,13 +31,50 @@ def tap(node):
     shell("input", "tap", str((x + right) // 2), str((y + bottom) // 2))
 
 
-# The CI emulator uses English. Select a non-default background before updating.
-if sys.argv[1] == "1":
-    tap(find("Map style and legend · OpenStreetMap"))
-    tap(find("basemap.at · Streets", "text"))
-find("Map style and legend · basemap.at · Streets")
-tap(find("Choose a municipality"))
-# Reaching this list exercises the R8-optimized Retrofit and serialization path.
-for city in ("Graz", "Innsbruck", "Linz", "Wien"):
-    find(city, "text")
-print("Map preference and all four production municipalities verified")
+def verify(code):
+    # The CI emulator uses English. Select a non-default background before updating.
+    if code == "1":
+        tap(find("Map style and legend · OpenStreetMap"))
+        tap(find("basemap.at · Streets", "text"))
+    find("Map style and legend · basemap.at · Streets")
+    tap(find("Choose a municipality"))
+    for city in ("Graz", "Innsbruck", "Linz", "Wien"):
+        find(city, "text")
+    print("Map preference and all four production municipalities verified")
+
+
+def screenshots(directory):
+    # upgrade.sh leaves the disposable emulator in the municipality picker.
+    directory.mkdir(parents=True, exist_ok=True)
+
+    def capture(name):
+        time.sleep(2)  # Allow the map tiles and sheet animation to settle.
+        foreground = shell("dumpsys", "activity", "activities")
+        if not any("ResumedActivity" in line and "at.rueckgr.android.baumkataster/" in line
+                   for line in foreground.splitlines()):
+            sys.exit("Refusing to capture another app")
+        png = subprocess.check_output(["adb", "exec-out", "screencap", "-p"], timeout=30)
+        if not png.startswith(b"\x89PNG\r\n\x1a\n") or not png.endswith(b"IEND\xaeB`\x82"):
+            sys.exit("Invalid screenshot")
+        (directory / f"{name}.png").write_bytes(png)
+
+    find("Graz", "text")
+    capture("01-municipalities")
+    tap(find("Graz", "text"))
+    tap(find("Zoom in to see trees"))
+    find("Show list", "text")
+    find("Grundkarte: basemap.at", "text")
+    capture("02-map")
+    tap(find("Show list", "text"))
+    find(" · Height ", "text")
+    capture("03-list")
+    tap(find(" · Height ", "text"))
+    find("Tree ID ", "text")
+    capture("04-tree")
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "screenshots":
+        screenshots(Path(sys.argv[2]))
+    else:
+        verify(sys.argv[1])

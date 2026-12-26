@@ -1,7 +1,37 @@
 import unittest
 from datetime import datetime
+from unittest.mock import patch
 
-from check import CITIES, check_imports
+from check import CITIES, check_api, check_imports, check_sample
+
+
+class SampleCheckTest(unittest.TestCase):
+    marker = dict(municipalityId="LINZ", id=51, longitude=14.29, latitude=48.303)
+
+    def test_detail_by_marker_id(self):
+        def get(route):
+            self.assertEqual(route, "trees/51")
+            return {}, self.marker
+        check_sample("LINZ", [self.marker], get)
+
+    def test_missing_city_or_mismatched_response(self):
+        with self.assertRaisesRegex(ValueError, "GRAZ"):
+            check_sample("GRAZ", [self.marker], None)
+        for field in self.marker:
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, field):
+                check_sample("LINZ", [self.marker], lambda route: ({}, {**self.marker, field: None}))
+
+    @patch("check.HTTPSConnection")
+    def test_slow_or_failed_responses_raise_and_close(self, connection):
+        response = connection.return_value.getresponse.return_value
+        response.read.return_value = b"{}"
+        for status, problem in [(200, "exceeded"), (503, "Expected HTTP 200")]:
+            response.status = status
+            with self.subTest(status=status), patch("check.time.monotonic", side_effect=[1, 5]):
+                with self.assertRaisesRegex(ValueError, problem):
+                    check_api("https://example.org/api/v1/", smoke=False, max_ms=3000)
+                connection.return_value.close.assert_called_once()
+                connection.reset_mock()
 
 
 class ImportCheckTest(unittest.TestCase):

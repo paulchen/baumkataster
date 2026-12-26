@@ -10,7 +10,9 @@ The map opens immediately, even while the municipality list is loading. A
 fresh install shows Austria on OpenStreetMap. A cold launch restores the last
 view and background first. If the user grants foreground location access, the
 app tries once to centre on a fix at tree level. Approximate access is
-accepted. The app asks automatically only once. The location button can
+accepted. The app explains the location request and the information that
+map requests can reveal before opening the Android permission dialog.
+Skipping leaves the current view in place. The app asks automatically only once. The location button can
 request access again. Returning from the background or rotating the screen
 does not start another automatic lookup.
 
@@ -80,9 +82,9 @@ connection errors have separate messages. Retry keeps the camera in place.
 A missing tree refreshes the markers once. A tile failure offers a separate
 style retry. Changing cities cancels pending requests and discards late results.
 
-Bundled notices include the Apache 2.0 text and the licences from
-[MapLibre Native 12.3.0](https://github.com/maplibre/maplibre-native/blob/android-v12.3.0/LICENSE.md)
-and [MapLibre Gestures 0.0.4](https://github.com/maplibre/maplibre-gestures-android/blob/0.0.4/LICENSE.md).
+About links to the [privacy policy](../PRIVACY.md) and support even
+when the registry is unavailable. The [bundled notices](publication.md#software-in-the-apk)
+are readable offline.
 
 ## Map-first verification · 2026-12-26
 

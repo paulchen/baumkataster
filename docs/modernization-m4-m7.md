@@ -1,6 +1,6 @@
 # Baumkataster modernization · M4–M7
 
-**M4 through M6 implementation on the `modernization` branch.** See the [Android guide](../BaumkatasterWien/README.md) for the toolchain, build, smoke tests and release prerequisites. Keep the existing PHP service and its import job unchanged. The owner confirmed that the legacy Android app was never distributed.
+**M4 through M6 implementation on the `modernization` branch.** See the [Android guide](../BaumkatasterWien/README.md) for the toolchain, build, smoke tests and release prerequisites. The [M7 retirement decision](rollout.md#legacy-retirement) supersedes the earlier instructions to preserve PHP.
 
 | Milestone | Deliverable | Completion check |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ This is a portable checklist. Mark tasks complete as you go and record decisions
 
 **Baseline** · [paulchen/baumkataster](https://github.com/paulchen/baumkataster) · branch [modernization](https://github.com/paulchen/baumkataster/tree/modernization) · [commit de48ba8](https://github.com/paulchen/baumkataster/commit/de48ba821bc417b6126662e71cd107f34f9fcc43)
 
-M1 established Spring Boot, PostgreSQL/PostGIS, Flyway, Docker Compose and CI. M2 added imports for Wien, Graz, Linz and Innsbruck. M3 delivered the read-only JSON API, caching, OpenAPI and benchmarks. The Android project is in `BaumkatasterWien/`. For the legacy source use the baseline commit. The Kotlin service is in `backend/` and the PHP service is in `web/`.
+M1 established Spring Boot, PostgreSQL/PostGIS, Flyway, Docker Compose and CI. M2 added imports for Wien, Graz, Linz and Innsbruck. M3 delivered the read-only JSON API, caching, OpenAPI and benchmarks. The Android project is in `BaumkatasterWien/`. For the legacy source use the baseline commit. The Kotlin service is in `backend/`.
 
 ### 1. Get the code
 
@@ -237,11 +237,11 @@ navigation and saved municipality in M6.1 and M6.2.
 
 ## M7 · Production release and migration
 
-**Goal** — Deploy the Kotlin service and release the Android update with a tested recovery plan. Keep legacy users served throughout the transition.
+**Goal** — Deploy the Kotlin service and release the Android app with a tested recovery plan.
 
 ### M7A · Backend readiness
 
-- [ ] **M7.1 · Resolve release decisions.** Confirm the production API hostname, hosting, reverse proxy, map provider, distribution channel and release owner. Recheck the Graz layer licence and units, Innsbruck licence version and all required attribution against the source notes. Resolve outstanding publication questions before rollout.
+- [x] **M7.1 · Resolve release decisions.** See [provider and licence decisions](publication.md) and [operational responsibilities](rollout.md). Graz units remain inferred from the data.
 - [ ] **M7.2 · Prepare the production stack.** Verify the current GHCR publishing rules in `.github/workflows/backend.yml`. Confirm that the intended image exists and pin a tested commit tag or digest. Configure persistent PostGIS storage, separate credentials, TLS, routing, network access and a policy for Swagger and Actuator exposure.
 - [ ] **M7.3 · Exercise backup and recovery.** Schedule database backups, define retention and restore one into an isolated environment. Verify Flyway history, tree IDs, spatial queries and import metadata. Document image rollback and database recovery separately, including migration compatibility.
 - [ ] **M7.4 · Verify imports.** Check the first real import for all enabled cities, compare coverage and representative records with the sources, inspect rejected rows and review safeguards. Enable `IMPORT_ENABLED=true` on one scheduler instance. Verify `0 9 10 4 * *` in `Europe/Vienna`, the fourth day of each month at 10:09. Document how to recover a missed or failed run.
@@ -251,13 +251,16 @@ navigation and saved municipality in M6.1 and M6.2.
 
 - [ ] **M7.6 · Validate the supported device matrix.** Cover the minimum and target Android versions, phones and tablets, emulators and physical devices. Test dense marker performance, memory, poor connectivity, approximate and denied location, accessibility and lifecycle changes. Run unit, lint and connected UI tests.
 - [ ] **M7.7 · Verify first-release signing.** Confirm the application ID, signing ownership, upload credentials and version code. Test a clean install. Rehearse a signed upgrade with two internal builds before rollout. Verify the release build with optimization enabled, production HTTPS, map styles and native libraries.
-- [ ] **M7.8 · Prepare distribution.** Build and verify the signed release bundle or APK. Review current store requirements, permission explanations, privacy policy, data disclosures and third-party notices. Prepare screenshots, release notes, support information and an internal test release.
 
-### M7C · Rollout and legacy retirement
+### M7C · Publication preparation
 
-- [ ] **M7.9 · Run both systems in parallel.** Verify the old Android app against the PHP XML endpoint and the new app against the Kotlin JSON endpoint. Keep both data stores and their respective import jobs working. Check for accidental routing conflicts.
+- [ ] **M7.8 · Prepare distribution.** Review [publication materials](publication.md), check the M7.1 attribution decisions, verify screenshots and complete the internal and signed APK checks.
+
+### M7D · Rollout and legacy retirement
+
+- [x] **M7.9 · Assess parallel operation.** The old app never shipped and the owner confirmed the PHP service is no longer deployed. See the [rollout record](rollout.md).
 - [ ] **M7.10 · Stage the rollout.** Define success criteria, pause conditions, recovery steps and an observation period before rollout. Monitor crashes, API and tile errors, latency, data freshness and legacy usage. Verify a response plan for a broken app release and for a backend regression.
-- [ ] **M7.11 · Retire legacy services separately.** Agree on a support cutoff based on observed usage and communicate it. With explicit retirement approval, archive the PHP configuration and database, verify backup recovery, then disable the old cron job and endpoint in a controlled sequence. Retire obsolete credentials and infrastructure only after the recovery window.
+- [x] **M7.11 · Remove retired source.** The owner authorized removal of the undeployed PHP service and importer. Keep any host-side follow-up separate.
 - [ ] **M7.12 · Close the release.** Record the released app version, image digest, migration versions, deployment and rollback runbooks, backup restore evidence, monitoring ownership and remaining support obligations.
 
 **Verify M7** — Confirm a working signed upgrade, production data for all supported cities, successful monitoring and restore checks, and a recorded legacy retirement decision. Track any remaining legacy support as an open task until it is complete.
@@ -274,4 +277,4 @@ Keep these items separate from the first release estimate. Check API changes, pr
 
 ## Suggested prompt for the next session
 
-> Continue Baumkataster modernization on the `modernization` branch. Read this M4–M7 checklist and the repository documentation. M1 through M3c are complete at `de48ba8`. Check the M4 implementation and verification notes in BaumkatasterWien/README.md. Read docs/android-map.md for M5 decisions and verification. Read docs/android-ui.md for M6 behaviour and verification. Continue with M7A. Preserve the application ID, the Kotlin API contract and the PHP service. Keep the release work separate from the Android milestones.
+> Review docs/publication.md and docs/rollout.md for open M7 checks. Keep deployment and public tagging separate from local verification.

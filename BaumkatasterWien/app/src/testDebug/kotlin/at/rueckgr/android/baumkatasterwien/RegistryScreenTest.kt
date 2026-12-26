@@ -170,6 +170,28 @@ class RegistryScreenTest {
         compose.onNodeWithText("Quelle Graz").assertDoesNotExist()
     }
 
+    @Test fun canSkipLocationBeforeTheSystemPromptAndAskAgain() {
+        val model = RegistryViewModel(fake)
+        compose.setContent { MaterialTheme { RegistryRoute(model) {} } }
+        repeat(2) {
+            compose.onNodeWithContentDescription("Mein Standort").performClick()
+            compose.onNodeWithText("OpenStreetMap oder basemap.at", substring = true).assertIsDisplayed()
+            compose.onNodeWithText("Ohne Standort").performClick()
+            compose.onNodeWithContentDescription("Baumkarte").assertIsDisplayed()
+            compose.runOnIdle { assertEquals(LocationPhase.IDLE, model.map.location.phase) }
+        }
+    }
+
+    @Test fun privacyAndSupportAvailableEvenWhenRegistryIsOffline() {
+        compose.setContent { MaterialTheme { AboutScreen(emptyList()) {} } }
+        compose.onNodeWithText("Datenschutzerklärung").assertHasClickAction()
+        compose.onNodeWithText("Hilfe auf GitHub").assertHasClickAction()
+        val notice = "desugar_jdk_libs · GPLv2 mit Classpath-Ausnahme"
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(notice))
+        compose.onNodeWithText(notice).performClick()
+        compose.onNodeWithText("The GNU General Public License", substring = true).assertIsDisplayed()
+    }
+
     @Test fun aboutShowsMunicipalCreditsAndMissingSourceDate() {
         val model = RegistryViewModel(fake)
         compose.setContent { MaterialTheme { RegistryRoute(model) {} } }

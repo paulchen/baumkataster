@@ -70,9 +70,12 @@ The default Spring expression `IMPORT_CRON="0 9 10 4 * *"` adds a seconds
 field to the legacy system cron entry. It runs on the fourth day of every
 month at 10:09 in `IMPORT_TIMEZONE=Europe/Vienna`, including daylight saving
 time. The service must be running at that time. Missed runs are not replayed.
-Run one scheduler instance. The existing PHP cron job is independent.
+Run one scheduler instance. The PHP service has been retired.
 
 ## Municipal sources
+
+See the [publication review](publication.md#data-and-map-review--2026-12-26)
+for current evidence, contacts and outstanding attribution questions.
 
 All locations use WGS84 longitude then latitude. The application normalizes
 names, measurements and dates. Height and crown diameter use metres and trunk
@@ -107,9 +110,10 @@ The source properties in raw_data preserve the original text and class codes.
 lists the dataset under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 The catalogue query link resolved to a borehole layer during verification.
 The importer uses the [Graz OGD tree layer 15](https://geodaten.graz.at/arcgis/rest/services/OGD/OGD_WFS/MapServer/15).
-Confirm the exact layer's licence and units with the provider before publication
-if the catalogue discrepancy persists. Height and crown diameter are interpreted
-as metres and circumference as centimetres.
+The release owner applies CC BY 4.0 to this layer. Height and crown diameter
+are interpreted as metres and circumference as centimetres. These units are
+plausible from the stored values and remain unconfirmed by Graz. Keep the
+estimate flag visible.
 
 The importer checks the count and requests ordered ArcGIS pages of up to
 1,000 features. Repeated IDs, inconsistent transfer limits and ArcGIS error
@@ -131,6 +135,8 @@ the January, April, June and July 2026 exports.
 
 [Stadt Innsbruck – Amt für Grünanlagen](https://www.data.gv.at/datasets/df4cc7ae-ead7-49aa-bcb8-b018f169162d)
 lists the registry under CC BY without a version in the distribution metadata.
+The release owner specified [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Flyway V5 updates the version shown in the API and app.
 The [other catalogue entry](https://www.data.gv.at/datasets/920056c2-fd27-4616-8758-d55d658d2c04)
 provides a map and catalogue metadata rather than downloadable records.
 

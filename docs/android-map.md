@@ -62,8 +62,8 @@ level 17. Zooming further enlarges existing imagery.
   extract, updates, storage, rendering, monitoring and a hosting budget.
   A hosted commercial alternative would require a provider agreement and
   usage estimate. Neither is provisioned in M5.
-- Before a production launch, estimate peak tile requests and confirm provider
-  capacity, current terms and a budget. Switch to a suitable contracted or
+- Review the [tile demand estimate and terms](publication.md#map-demand-and-notices)
+  against test device traffic before promotion. Switch to a suitable contracted or
   self-hosted service if the public services cannot accommodate expected use.
   Do not assume service to a large audience is covered by the development setup.
 - Both public services see the requesting IP and tile coordinates. The registry

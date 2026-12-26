@@ -11,6 +11,11 @@ BEGIN
            WHERE version IN ('1', '2', '3', '4')) <> 4 THEN
         RAISE EXCEPTION 'Incomplete Flyway history';
     END IF;
+    -- Older V4 archives remain restorable. Check V5 metadata if applied.
+    IF EXISTS (SELECT FROM flyway_schema_history WHERE version = '5')
+       AND EXISTS (SELECT FROM data_source WHERE id = 'INNSBRUCK' AND license IS DISTINCT FROM 'CC BY 4.0') THEN
+        RAISE EXCEPTION 'Incorrect Innsbruck licence after V5';
+    END IF;
     IF (SELECT last_value FROM tree_id_seq) < (SELECT max(id) FROM tree)
        OR (SELECT last_value FROM import_run_id_seq) < (SELECT max(id) FROM import_run) THEN
         RAISE EXCEPTION 'Identity sequence behind restored rows';

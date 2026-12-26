@@ -47,8 +47,13 @@ The [override](../compose.production.yaml) requires a digest, keeps the
 database internal with persistent `pgdata19`, binds the API to loopback
 and disables Swagger and OpenAPI. Docker rotates local logs at 10 MiB
 per file with five files per service. Check log collector compatibility
-before switching drivers. Avoid logging query strings, including viewports,
-at the proxy. Use aggregate route, status and duration metrics.
+before switching drivers. The current Hetzner host keeps Apache
+[combined logs](https://httpd.apache.org/docs/2.4/mod/mod_log_config.html)
+locally for one year. The request line includes viewport queries and IDs.
+Restrict access. Review the need for this retention before publishing.
+For monitoring prefer aggregate status and duration metrics. Combined logs
+lack duration. If switching to reduced logging, omit query strings and
+update the [privacy policy](../PRIVACY.md) and Android text at the same time.
 
 ```sh
 docker compose config -q
@@ -66,7 +71,7 @@ The production Android base URL is
 `https://android.rueckgr.at/baumkataster/api/v1/`. The
 [Apache snippet](../deployment/apache.conf) shows the required mapping
 in the existing TLS virtual host with mod_proxy and mod_proxy_http.
-Check existing rules before adding it. Preserve unrelated PHP paths.
+Check existing rules before adding it. Preserve unrelated routes.
 Use `apachectl configtest` before reloading. If migrating to Nginx,
 use the [alternative location](../deployment/nginx.conf) and `nginx -t`.
 Both examples assume loopback port 8080. Forward only the API prefix.
@@ -116,8 +121,10 @@ endpoint or Icinga credentials in Compose are needed.
   API requests. A restart alone cannot repair it. After restoring an older
   database, refresh the data before waiting for container health.
 - Use `deployment/check.py` via Python externally without `--smoke` for
-  availability, latency and stale syncs. The smoke option also verifies
-  gzip, ETag/304 and the marker cap (HTTP 422). Track request volume, 5xx
+  availability, latency and stale syncs. Set `--max-ms 3000` for the
+  [rollout](rollout.md) probe. The smoke option also checks marker and detail
+  consistency in all four cities, gzip, ETag/304 and the marker cap (HTTP 422).
+  Track request volume, 5xx
   fraction, 429s and p95 latency at the proxy. Use the
   [benchmark](performance.md) separately from live traffic.
 - Docker health cannot detect a failed host timer. Monitor the systemd
@@ -125,6 +132,33 @@ endpoint or Icinga credentials in Compose are needed.
   host with Docker access. It returns nonzero for stale or missing dumps
   and low disk space on either mount. Defaults are
   `BACKUP_MAX_MINUTES=2160` and `DISK_MAX_PERCENT=85`.
+
+### Apache traffic during rollout
+
+The existing combined log cannot supply request duration. To measure it
+locally without duplicating personal data, add the following **alongside**
+the vhost's existing access log. If logging is inherited, preserve the
+existing destination explicitly before adding a vhost CustomLog. Enable
+mod_setenvif and mod_log_config and validate with `apachectl configtest`.
+
+```apache
+SetEnvIf Request_URI "^/baumkataster/api/v1/" registry_api
+CustomLog /var/log/apache2/baumkataster-timing.log "%{sec}t %>s %D" env=registry_api
+```
+
+The timing file contains epoch seconds, final status and duration in
+microseconds. Keep it local, restrict access and configure rotation.
+Pass recent records to the [traffic check](../deployment/traffic.py)
+every five minutes. Include the previous file for 15 minutes after rotation.
+
+```sh
+python3 deployment/traffic.py < /var/log/apache2/baumkataster-timing.log
+```
+
+Exit codes are 0 for OK, 1 for investigation, 2 for a rollout pause and 3
+for absent or malformed data. See [thresholds](rollout.md#stages-and-monitoring).
+The availability check remains independent. Never send the combined log
+or raw requests to an external monitoring service.
 
 ## Backups and restore drill
 

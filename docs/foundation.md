@@ -63,18 +63,17 @@ validation and the opt-in monthly schedule.
 The PostgreSQL 19 / PostGIS 3.7 image initializes the extension on an empty
 volume. The bootstrap script creates a non-superuser login that owns the
 application schema. Flyway keeps its history in that schema. Add new numbered
-migrations under `backend/src/main/resources/db/migration/` after V4.
+migrations under `backend/src/main/resources/db/migration/` after V5.
 Leave previously applied migrations unchanged.
 
 | Table | Invariants |
 | --- | --- |
-| `data_source` | One row per municipality. V3 enables WIEN. V4 enables GRAZ, LINZ and INNSBRUCK, and adds source dates, minimum record counts and a measurement estimate flag. |
+| `data_source` | One row per municipality. V3 enables WIEN. V4 enables GRAZ, LINZ and INNSBRUCK, and adds source dates, minimum record counts and a measurement estimate flag. V5 specifies CC BY 4.0 for Innsbruck. |
 | `tree` | A generated ID and a unique pair of source and external ID. Unknown measurements are nullable. Use equal bounds for exact measurements and preserve source text or JSON where needed. |
 | `import_run` | Per-source counts and status, including dry runs. Only one running import per source. A finished run has a completion time. |
 
 Locations use EPSG:4326 with **longitude first, latitude second**. A GiST
-index supports bounding boxes. API v1 uses `west,south,east,north`. The
-old PHP endpoint uses `south,west,north,east`.
+index supports bounding boxes. API v1 uses `west,south,east,north`.
 
 Inspect a running stack from the repository root.
 

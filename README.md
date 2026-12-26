@@ -1,5 +1,13 @@
 # Baumkataster
 
+Explore municipal trees in Wien, Graz, Linz and Innsbruck on Android.
+[Releases](https://github.com/paulchen/baumkataster/releases) ·
+[Privacy / Datenschutz](PRIVACY.md) ·
+[Support](https://github.com/paulchen/baumkataster/issues)
+
+Please keep locations and personal information out of public issues.
+For privacy requests contact Paul Staroch at android@rueckgr.at.
+
 The new Kotlin service stores municipal tree data in PostgreSQL with PostGIS.
 It imports trees from Vienna, Graz, Linz and Innsbruck on first startup.
 Manual refreshes and an optional monthly schedule are also available.
@@ -14,7 +22,8 @@ and municipality metadata.
 | [Backend operations](docs/operations.md) | Production configuration, monitoring, backups and recovery |
 | `docs/api.md` | API v1 examples, coordinate order and response fields |
 | [`BaumkatasterWien/`](BaumkatasterWien/README.md) | Kotlin and Compose Android client, build and device setup |
-| `web/` | Existing PHP service and import scripts |
+| [Publication](docs/publication.md) | Store listing, screenshots, permissions and notices |
+| [Rollout](docs/rollout.md) | Release checks, monitoring, recovery and legacy retirement |
 
 ## Backend builds on GitHub
 

@@ -12,8 +12,16 @@ import android.os.CancellationSignal
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -61,6 +69,7 @@ internal class MapLocation(private val preferences: MapPreferences?) {
 internal fun rememberLocate(controller: MapController, location: MapLocation): () -> Unit {
     val context = LocalContext.current
     val activity = LocalActivity.current
+    var explain by rememberSaveable { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         location.permission(it.values.any { granted -> granted })
     }
@@ -68,9 +77,23 @@ internal fun rememberLocate(controller: MapController, location: MapLocation): (
         val granted = context.checkSelfPermission(ACCESS_COARSE_LOCATION) == PERMISSION_GRANTED
         // An older version may have requested access before we recorded prompt history.
         val denied = activity?.shouldShowRequestPermissionRationale(ACCESS_COARSE_LOCATION) == true
-        if (location.begin(granted, automatic, denied)) {
-            permission.launch(arrayOf(ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION))
-        }
+        if (location.begin(granted, automatic, denied)) explain = true
+    }
+
+    if (explain && location.phase == LocationPhase.ASKING) {
+        val skip = { explain = false; location.cancel() }
+        AlertDialog(
+            onDismissRequest = skip,
+            title = { Text(stringResource(R.string.map_location)) },
+            text = { Text(stringResource(R.string.location_explanation), Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = {
+                TextButton(onClick = {
+                    explain = false
+                    permission.launch(arrayOf(ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION))
+                }) { Text(stringResource(R.string.location_continue)) }
+            },
+            dismissButton = { TextButton(onClick = skip) { Text(stringResource(R.string.location_skip)) } },
+        )
     }
 
     LifecycleStartEffect(controller.ready) {

@@ -11,7 +11,14 @@ from http.client import HTTPConnection, HTTPSConnection, HTTPException
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
-CITIES = {"GRAZ", "INNSBRUCK", "LINZ", "WIEN"}
+# Match the restore drill in verify.sql. Only query fixed public areas.
+SAMPLES = {
+    "WIEN": "16.369,48.207,16.377,48.211",
+    "GRAZ": "15.436,47.068,15.442,47.073",
+    "LINZ": "14.286,48.301,14.295,48.307",
+    "INNSBRUCK": "11.39,47.265,11.4,47.27",
+}
+CITIES = set(SAMPLES)
 
 
 def require(condition, message):
@@ -35,7 +42,16 @@ def check_imports(cities, now):
     require(not stale, f"Missing coverage or no valid import since {due.isoformat()} for {stale}")
 
 
-def check_api(base, smoke):
+def check_sample(city, markers, get):
+    sample = next((tree for tree in markers if tree["municipalityId"] == city), None)
+    require(sample is not None, f"No {city} trees in sample")
+    _, detail = get(f"trees/{sample['id']}")
+    for field in ("municipalityId", "id", "longitude", "latitude"):
+        require(detail[field] == sample[field], f"{city} marker and detail disagree on {field}")
+    print(f"{city} sample OK, {len(markers)} markers")
+
+
+def check_api(base, smoke, max_ms=None):
     url = urlsplit(base)
     require(url.path.endswith("/api/v1/") and not url.query and not url.fragment, "Expected base ending /api/v1/")
     require(url.scheme == "https" or (url.scheme == "http" and url.hostname == "127.0.0.1"),
@@ -49,8 +65,10 @@ def check_api(base, smoke):
             client.request("GET", url.path + route, headers=headers)
             response = client.getresponse()
             data = response.read()
-            print(f"{route} HTTP {response.status} {(time.monotonic() - start) * 1000:.0f} ms")
+            elapsed = (time.monotonic() - start) * 1000
+            print(f"{route} HTTP {response.status} {elapsed:.0f} ms")
             require(response.status == expected, f"Expected HTTP {expected} for {route}")
+            require(max_ms is None or elapsed <= max_ms, f"{route} exceeded {max_ms} ms")
             if response.getheader("Content-Encoding") == "gzip":
                 data = gzip.decompress(data)
             return response.headers, json.loads(data) if data else None
@@ -60,22 +78,25 @@ def check_api(base, smoke):
     _, body = get("municipalities")
     check_imports(body["municipalities"], datetime.now(timezone.utc))
     if smoke:
-        route = "trees?bbox=16.369,48.207,16.377,48.211"
         headers = {"Accept-Encoding": "gzip"}
-        result, markers = get(route, **headers)
-        require(markers["trees"], "Empty Vienna viewport")
-        require(result.get("Content-Encoding") == "gzip", "Expected gzip")
-        require(result.get("ETag") and "no-cache" in result.get("Cache-Control", ""), "Missing cache headers")
-        get(route, 304, **headers, **{"If-None-Match": result["ETag"]})
+        for city, bbox in SAMPLES.items():
+            route = f"trees?bbox={bbox}"
+            result, markers = get(route, **headers)
+            check_sample(city, markers["trees"], get)
+            if city == "WIEN":
+                require(result.get("Content-Encoding") == "gzip", "Expected gzip")
+                require(result.get("ETag") and "no-cache" in result.get("Cache-Control", ""), "Missing cache headers")
+                get(route, 304, **headers, **{"If-None-Match": result["ETag"]})
         get("trees?bbox=16,48,17,49", 422)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("base")
-    parser.add_argument("--smoke", action="store_true", help="also test gzip, cache revalidation and marker limit")
+    parser.add_argument("--smoke", action="store_true", help="sample all four cities, gzip, cache revalidation and marker limit")
+    parser.add_argument("--max-ms", type=int, help="fail if any individual request exceeds this latency")
     args = parser.parse_args()
     try:
-        check_api(args.base, args.smoke)
+        check_api(args.base, args.smoke, args.max_ms)
     except (OSError, HTTPException, ValueError, TypeError, KeyError) as error:
         sys.exit(f"Registry check failed: {error}")
