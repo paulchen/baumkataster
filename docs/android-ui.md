@@ -1,7 +1,7 @@
 # Android interface · M6
 
 The launcher name is **Baumkataster** for all four municipalities. The release
-ID remains `at.rueckgr.android.baumkatasterwien`. For the development build,
+ID is `at.rueckgr.android.baumkataster` from M7B onward. For the development build,
 see the [Android guide](../BaumkatasterWien/README.md).
 
 ## Start on the map

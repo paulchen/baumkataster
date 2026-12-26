@@ -10,6 +10,16 @@ java {
     toolchain.languageVersion.set(JavaLanguageVersion.of(25))
 }
 
+// Keep untagged development builds independent of Git history and CI run numbers.
+val appVersion = providers.gradleProperty("registryReleaseTag").getOrElse("android-v1.0.0").let { tag ->
+    val match = Regex("""android-v(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})""")
+        .matchEntire(tag) ?: error("Expected android-vMAJOR.MINOR.PATCH with minor and patch below 1000")
+    val (major, minor, patch) = match.groupValues.drop(1).map(String::toLong)
+    val code = major * 1_000_000 + minor * 1_000 + patch
+    require(code in 1..2_100_000_000L) { "Android version code outside Google Play limits" }
+    tag.removePrefix("android-v") to code.toInt()
+}
+
 val localTests = providers.environmentVariable("TEST_LOCAL_REGISTRY").orNull == "true"
 val debugUrl = if (localTests || providers.gradleProperty("registryLocal").orNull == "true") {
     "http://127.0.0.1:8080/api/v1/"
@@ -32,11 +42,12 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "at.rueckgr.android.baumkatasterwien"
+        applicationId = "at.rueckgr.android.baumkataster"
         minSdk = 23
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        versionCode = appVersion.second
+        versionName = appVersion.first
     }
     buildTypes {
         debug {
@@ -44,6 +55,9 @@ android {
             buildConfigField("String", "API_URL", "\"$debugUrl\"")
         }
         release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             buildConfigField("String", "API_URL", "\"${if (validReleaseUrl) releaseUrl else ""}\"")
         }
     }
@@ -83,13 +97,17 @@ dependencies {
     implementation("org.maplibre.gl:android-sdk:12.3.0")
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.activity:activity-compose:1.11.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.4")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.10.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.squareup.retrofit2:converter-kotlinx-serialization:2.11.0")
+
+    androidTestImplementation(platform("androidx.compose:compose-bom:2025.10.01"))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.test:runner:1.6.2")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.16.1")

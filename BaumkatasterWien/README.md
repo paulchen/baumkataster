@@ -38,7 +38,7 @@ one emulator or a USB device connected, run from this directory
 ```sh
 adb reverse tcp:8080 tcp:8080
 ./gradlew -PregistryLocal=true :app:installDebug
-adb shell am start -n at.rueckgr.android.baumkatasterwien.debug/at.rueckgr.android.baumkatasterwien.MainActivity
+adb shell am start -n at.rueckgr.android.baumkataster.debug/at.rueckgr.android.baumkatasterwien.MainActivity
 ```
 
 1. On first launch, grant location to centre on a fix or decline to keep
@@ -91,25 +91,27 @@ the source information open. Both tests are excluded from normal Gradle runs.
   loopback tunnel. API 23 lacks per-domain cleartext policy, so the manifest
   exception there is debug-wide. API 24+ limits it to 127.0.0.1. HTTP
   redirects are disabled.
-- The release ID and namespace remain `at.rueckgr.android.baumkatasterwien`.
-  Debug adds `.debug` for side-by-side installation. The owner confirmed
-  the legacy app was never distributed. There is no shipped version code,
-  production signing lineage or signed upgrade to preserve. Keep code 1,
-  name 1.0 for now. Choose the first release signing and distribution
-  arrangement in M7. Keep credentials and keystores outside Git.
+- M7B changes the application ID to `at.rueckgr.android.baumkataster`
+  for the first public release. The Kotlin namespace stays
+  `at.rueckgr.android.baumkatasterwien`. Debug adds `.debug` to the new ID.
+  Builds with the earlier ID remain separate installations with their own data.
 
 ## Release configuration
 
-Release builds require an explicit HTTPS base URL with path `/api/v1/` or `/baumkataster/api/v1/`.
-There is no production default. To check **unsigned packaging only** with
-a deliberately non-resolving hostname, run
+Pushing a release tag such as `android-v1.0.0` triggers GitHub Actions
+to test, sign and publish a GitHub Release with the APK and generated notes.
+Follow the [GitHub release guide](../docs/android-release.md) to set up
+the permanent signing key before pushing the first tag. Untagged builds
+default to version 1.0.0 (1000000). Release builds require an explicit
+HTTPS base URL with path `/api/v1/` or `/baumkataster/api/v1/`.
 
 ```sh
-./gradlew :app:assembleRelease -PregistryReleaseUrl=https://registry.example.invalid/api/v1/
+./gradlew :app:assembleRelease :app:bundleRelease \
+  -PregistryReleaseTag=android-v1.0.0 \
+  -PregistryReleaseUrl=https://android.rueckgr.at/baumkataster/api/v1/
 ```
 
-Do not distribute this development build. Supply the actual production
-endpoint, signing and version information in M7.
+These outputs are optimized and unsigned. Keep keys outside Git.
 
 ## M4 verification · 2026-12-25
 
