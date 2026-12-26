@@ -2,18 +2,32 @@
 # GitHub-hosted Linux runner only. Create an isolated emulator for connected tests.
 set -euo pipefail
 api=${1:?Expected Android API level}
+avd="registry$api"
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+# Keep avdmanager and the emulator on the same registry even if their home defaults differ.
+export ANDROID_USER_HOME="$RUNNER_TEMP/android-$api"
+export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 image="system-images;android-$api;google_apis;x86_64"
 sdkmanager "platforms;android-36" "build-tools;36.0.0" emulator platform-tools "$image"
 sudo chown "$(id -u)" /dev/kvm
-echo no | avdmanager create avd --name "registry$api" --package "$image"
-emulator -avd "registry$api" -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim \
+avdmanager create avd --name "$avd" --device pixel --package "$image" \
+    --path "$ANDROID_AVD_HOME/$avd.avd"
+if [[ ! -s "$ANDROID_AVD_HOME/$avd.ini" || ! -s "$ANDROID_AVD_HOME/$avd.avd/config.ini" ]] ||
+    ! emulator -list-avds | grep -Fx "$avd"; then
+    echo "Cannot find $avd in $ANDROID_AVD_HOME after creation" >&2
+    ls -la "$ANDROID_AVD_HOME" >&2
+    avdmanager list avd >&2
+    exit 1
+fi
+emulator -avd "$avd" -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim \
     -gpu swiftshader -no-metrics > "$RUNNER_TEMP/emulator.log" 2>&1 &
 pid=$!
 export ANDROID_SERIAL=emulator-5554
-trap 'adb emu kill || true' EXIT
+trap 'if kill -0 "$pid" 2>/dev/null; then adb emu kill 2>/dev/null || kill "$pid" || true; fi' EXIT
 for attempt in {1..120}; do
-    kill -0 "$pid" || { tail -100 "$RUNNER_TEMP/emulator.log"; exit 1; }
+    kill -0 "$pid" 2>/dev/null || { tail -100 "$RUNNER_TEMP/emulator.log"; exit 1; }
     if [[ $(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r') == 1 ]]; then
         adb shell input keyevent 82
         if [[ $api == 36 ]]; then
