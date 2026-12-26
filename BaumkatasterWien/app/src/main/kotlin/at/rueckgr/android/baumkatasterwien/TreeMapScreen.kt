@@ -273,11 +273,13 @@ private fun MapFooter(
             else result.failure.message(R.string.no_markers))
         else -> stringResource(R.string.map_loading)
     }
-    // Reserve identical space for all states so a load cannot resize the map and trigger a new request.
+    // Reserve two lines on the row so short messages stay centered and loading cannot resize the map.
+    val messageStyle = MaterialTheme.typography.bodyMedium
+    val twoLines = with(LocalDensity.current) { messageStyle.lineHeight.toDp() * 2 }
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = maxOf(48.dp, twoLines)), verticalAlignment = Alignment.CenterVertically) {
             Text(message, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.bodyMedium, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                style = messageStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
             when {
                 result == Load.Empty || result is Load.Content -> {
                     val empty = result == Load.Empty
