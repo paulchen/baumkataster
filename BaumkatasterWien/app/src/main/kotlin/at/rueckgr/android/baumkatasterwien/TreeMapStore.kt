@@ -19,7 +19,15 @@ internal data class TreeMapState(
     val background: MapBackground = MapBackground.OSM,
     val markers: Load<List<TreeMarker>>? = null,
     val selection: TreeSelection? = null,
-)
+    private val previousMarkers: List<TreeMarker>? = null,
+) {
+    // Only the map and hit testing can use the previous viewport during a refresh.
+    val mapMarkers: List<TreeMarker>?
+        get() = (markers as? Load.Content)?.value ?: previousMarkers
+
+    fun withMarkers(result: Load<List<TreeMarker>>?) =
+        copy(markers = result, previousMarkers = if (result == Load.Loading) mapMarkers else null)
+}
 
 // Scoped to the registry ViewModel. Keep SDK objects and permission requests in the view.
 internal class TreeMapStore(
@@ -74,7 +82,7 @@ internal class TreeMapStore(
         if (position.zoom < TREE_ZOOM || bounds == null) {
             markerJob?.cancel()
             viewport = null
-            current.update { it.copy(markers = null) }
+            current.update { it.withMarkers(null) }
             return
         }
         if (viewport == bounds) return
@@ -86,7 +94,7 @@ internal class TreeMapStore(
     private fun request(bounds: Viewport) {
         markerJob?.cancel()
         viewport = bounds
-        current.update { it.copy(markers = Load.Loading) }
+        current.update { it.withMarkers(Load.Loading) }
         markerJob = scope.launch {
             delay(250)
             val result = try {
@@ -96,7 +104,7 @@ internal class TreeMapStore(
                 Load.Error(e.failure)
             }
             ensureActive()
-            current.update { it.copy(markers = result) }
+            current.update { it.withMarkers(result) }
         }
     }
 

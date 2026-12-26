@@ -61,11 +61,12 @@ internal fun TreeMapScreen(
     BackHandler(enabled = state.selection != null || showList, onBack = back)
     LaunchedEffect(cities) { controller.showMunicipalities(cities) }
     LaunchedEffect(state.background) { controller.background(state.background) }
-    LaunchedEffect(state.markers, focused) {
+    LaunchedEffect(state.markers) {
         if (state.markers == Load.Empty || state.markers is Load.Error) showList = false
-        // Keep the selected marker visible while the closer viewport loads.
-        val trees = (state.markers as? Load.Content)?.value
-            ?: state.selection?.marker?.takeIf { focused }?.let { listOf(it) }
+    }
+    // Keep the selected marker visible while the closer viewport loads.
+    val trees = state.mapMarkers ?: state.selection?.marker?.takeIf { focused }?.let { listOf(it) }
+    LaunchedEffect(controller, trees) {
         controller.render(trees?.let { withContext(Dispatchers.Default) { treeFeatures(it) } })
     }
     LaunchedEffect(state.selection) {

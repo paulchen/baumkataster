@@ -51,6 +51,32 @@ class TreeMapStoreTest {
         assertNull(store.state.value.markers)
     }
 
+    @Test fun panKeepsMapMarkersUntilReplacementEvenAcrossCancelledRequests() = runTest {
+        val store = TreeMapStore(this, registry)
+        store.idle(camera, a)
+        advanceUntilIdle()
+        val original = store.state.value.mapMarkers
+        assertEquals(listOf(marker), original)
+
+        val replacement = marker.copy(id = 42)
+        registry.respond = { delay(500); listOf(replacement) }
+        store.idle(camera, b)
+        assertEquals(Load.Loading, store.state.value.markers)
+        assertSame(original, store.state.value.mapMarkers)
+        advanceTimeBy(300)
+        store.moving()
+        store.idle(camera, a)
+        advanceTimeBy(300)
+        assertSame(original, store.state.value.mapMarkers)
+        advanceUntilIdle()
+        assertEquals(listOf(replacement), store.state.value.mapMarkers)
+
+        registry.respond = { emptyList() }
+        store.idle(camera, b)
+        advanceUntilIdle()
+        assertNull(store.state.value.mapMarkers)
+    }
+
     @Test fun lateResponsesAreDiscardedAndAllMunicipalitiesRemainVisible() = runTest {
         val other = marker.copy(id = 42, municipalityId = "GRAZ")
         registry.respond = {

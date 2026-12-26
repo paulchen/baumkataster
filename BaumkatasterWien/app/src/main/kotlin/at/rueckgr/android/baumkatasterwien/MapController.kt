@@ -212,7 +212,7 @@ internal class MapController(private val store: TreeMapStore) : DefaultLifecycle
             ))
         } else {
             val id = hit?.getStringProperty("treeId")?.toLongOrNull()
-            val trees = (store.state.value.markers as? Load.Content)?.value
+            val trees = store.state.value.mapMarkers
             store.select(trees?.find { it.id == id })
         }
         return true

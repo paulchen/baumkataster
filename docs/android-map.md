@@ -81,8 +81,10 @@ observer belong to the Compose view. After 250 ms of camera idle, the app
 requests the exact visible bounds in west, south, east, north order. MapLibre
 zoom 15 with a 512-pixel world tile corresponds to the old 256-pixel zoom 16.
 Identical bounds are skipped. Movement cancels pending calls and cancelled
-jobs cannot publish stale results. A 422 response prompts the user to zoom
-in before client-side clustering can begin.
+jobs cannot publish stale results. While a new viewport loads, trees from
+the previous viewport stay visible and tappable where the two areas overlap.
+The count and nearby list wait for the new result. A 422 response prompts
+the user to zoom in before client-side clustering can begin.
 
 MapLibre clusters visible points through level 16 and shows individual trees
 from level 17 onward. At level 15, tree markers
