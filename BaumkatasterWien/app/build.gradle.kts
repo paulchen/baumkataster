@@ -82,6 +82,14 @@ android {
     }
 }
 
+// AGP 9.5.3 still reads this directory when API 23 CI disables device file collection.
+if (providers.gradleProperty("android.enableAdditionalTestOutput").orNull == "false") {
+    tasks.matching { it.name == "connectedDebugAndroidTest" }.configureEach {
+        val outputDir = property("additionalTestOutputDir") as DirectoryProperty
+        outputDir.convention(layout.buildDirectory.dir("outputs/additionalTestOutput/$name"))
+    }
+}
+
 val checkReleaseUrl = tasks.register("checkReleaseUrl") {
     val valid = validReleaseUrl
     doLast {
