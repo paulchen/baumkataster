@@ -1,0 +1,5 @@
+services:
+  backend:
+    image: baumkataster-backend:local
+    build: ./backend
+    pull_policy: build

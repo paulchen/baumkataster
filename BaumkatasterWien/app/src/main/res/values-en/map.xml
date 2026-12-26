@@ -1,0 +1,32 @@
+<resources>
+    <string name="map_loading">Loading trees…</string>
+    <string name="osm_credit">© OpenStreetMap contributors</string>
+    <string name="basemap_credit">Grundkarte: basemap.at · CC BY 4.0</string>
+    <string name="map_connection_error">No connection</string>
+    <string name="osm">OpenStreetMap</string>
+    <string name="basemap">basemap.at · Streets</string>
+    <string name="orthophoto">basemap.at · Aerial</string>
+    <string name="hybrid">basemap.at · Hybrid</string>
+    <string name="terrain">basemap.at · Terrain</string>
+    <string name="short_tree">Up to 5 m</string>
+    <string name="medium_tree">Over 5 to 15 m</string>
+    <string name="tall_tree">Over 15 m</string>
+    <string name="unknown_height">Unknown height</string>
+    <string name="legend">Tree height</string>
+    <string name="map_error">Could not load the entire map.</string>
+    <string name="zoom_closer">Zoom in to see trees</string>
+    <plurals name="map_count">
+        <item quantity="one">%1$d tree in view</item>
+        <item quantity="other">%1$d trees in view</item>
+    </plurals>
+    <string name="map_back">Back</string>
+    <string name="map_close">Close</string>
+    <string name="map_plus">Zoom in</string>
+    <string name="map_minus">Zoom out</string>
+    <string name="map_home">Show all of Austria</string>
+    <string name="map_location">My location</string>
+    <string name="location_denied">Location access denied. You can still browse the map.</string>
+    <string name="location_disabled">Location services are off.</string>
+    <string name="location_unavailable">Location is temporarily unavailable.</string>
+    <string name="location_loading">Finding your location…</string>
+</resources>

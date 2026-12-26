@@ -1,0 +1,60 @@
+spring:
+  application:
+    name: baumkataster
+  mvc:
+    problemdetails:
+      enabled: true
+  profiles:
+    default: dev
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER:baumkataster}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 8
+      connection-timeout: 5000
+      connection-init-sql: SET search_path TO baumkataster, public
+  flyway:
+    default-schema: baumkataster
+  lifecycle:
+    timeout-per-shutdown-phase: 15s
+
+server:
+  shutdown: graceful
+  compression:
+    enabled: true
+    mime-types: application/json
+
+springdoc:
+  paths-to-match: /api/v1/**
+  swagger-ui:
+    disable-swagger-default-url: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/baumkataster}
+server:
+  address: 127.0.0.1
+
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+logging:
+  structured:
+    format:
+      console: ecs

@@ -1,0 +1,11 @@
+.idea/
+*.iml
+.gradle/
+.kotlin/
+build/
+.env
+.env.*
+!.env.example
+backend/local.properties
+
+baumkataster-*.dump

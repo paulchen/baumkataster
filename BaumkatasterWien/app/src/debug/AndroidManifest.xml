@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- API 23 lacks per-host rules. Newer devices use the XML policy. -->
+    <application
+        android:networkSecurityConfig="@xml/debug_network"
+        tools:targetApi="24"
+        android:usesCleartextTraffic="true"
+        tools:replace="android:usesCleartextTraffic" />
+</manifest>

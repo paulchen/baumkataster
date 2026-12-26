@@ -1,0 +1,9 @@
+Welche Bäume stehen am Weg durch den Park? Wähle Wien, Graz, Linz oder Innsbruck und zoome näher heran. Tippe auf einen Baum oder öffne die Liste. Sie ist nach Entfernung von der Kartenmitte sortiert.
+
+Je nach Stadt und Eintrag findest du den deutschen und botanischen Namen, das Pflanzjahr, die Höhe, den Kronendurchmesser und den Stammumfang. Die Farben zeigen Höhenklassen an. In den Baumdetails siehst du die Datenquelle.
+
+Wechsle zwischen OpenStreetMap und vier Karten von basemap.at, darunter Luftbild und Gelände. Die App merkt sich die letzte Ansicht. Du kannst sie in der Gemeindeauswahl löschen.
+
+Du brauchst eine Internetverbindung. Der Standort ist optional. Du kannst die Karte auch ohne Standortfreigabe verschieben und vergrößern.
+
+Baumkataster ist eine unabhängige App von Paul Staroch. Sie zeigt öffentliche Daten der Städte und ist kein amtlicher Dienst. Einträge können fehlen oder veraltet sein. Unter „Über die App“ findest du Quellen, Lizenzen und den Zeitpunkt des letzten Imports.
