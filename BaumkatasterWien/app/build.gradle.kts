@@ -10,12 +10,19 @@ java {
     toolchain.languageVersion.set(JavaLanguageVersion.of(25))
 }
 
+val localTests = providers.environmentVariable("TEST_LOCAL_REGISTRY").orNull == "true"
+val debugUrl = if (localTests || providers.gradleProperty("registryLocal").orNull == "true") {
+    "http://127.0.0.1:8080/api/v1/"
+} else {
+    "https://android.rueckgr.at/baumkataster/api/v1/"
+}
+
 val releaseUrl = providers.gradleProperty("registryReleaseUrl").orNull.orEmpty()
 val validReleaseUrl = runCatching {
     val url = URI(releaseUrl)
     val host = url.host.orEmpty().lowercase()
     url.scheme == "https" && url.userInfo == null && url.query == null && url.fragment == null &&
-        url.rawPath == "/api/v1/" && (url.port == -1 || url.port in 1..65535) &&
+        url.rawPath in setOf("/api/v1/", "/baumkataster/api/v1/") && (url.port == -1 || url.port in 1..65535) &&
         '.' in host && host.substringAfterLast('.').any { it.isLetter() } &&
         !host.startsWith("[") && !host.endsWith(".localhost") && !host.endsWith(".local")
 }.getOrDefault(false)
@@ -34,7 +41,7 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
-            buildConfigField("String", "API_URL", "\"https://android.rueckgr.at/baumkataster/api/v1/\"")
+            buildConfigField("String", "API_URL", "\"$debugUrl\"")
         }
         release {
             buildConfigField("String", "API_URL", "\"${if (validReleaseUrl) releaseUrl else ""}\"")
@@ -43,7 +50,7 @@ android {
     testOptions.unitTests {
         isIncludeAndroidResources = true
         all { test ->
-            if (System.getenv("TEST_LOCAL_REGISTRY") == "true") {
+            if (localTests) {
                 test.outputs.upToDateWhen { false }
             } else {
                 test.exclude("**/LocalActivityTest.class", "**/LocalRegistryTest.class")

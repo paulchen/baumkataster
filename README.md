@@ -11,6 +11,7 @@ and municipality metadata.
 | `backend/` | Standalone Kotlin and Spring Boot Gradle project |
 | `compose.yaml`, `compose.local.yaml`, `deployment/` | Service definitions, local build override and database initialization |
 | `docs/foundation.md` | Development, schema and troubleshooting |
+| [Backend operations](docs/operations.md) | Production configuration, monitoring, backups and recovery |
 | `docs/api.md` | API v1 examples, coordinate order and response fields |
 | [`BaumkatasterWien/`](BaumkatasterWien/README.md) | Kotlin and Compose Android client, build and device setup |
 | `web/` | Existing PHP service and import scripts |

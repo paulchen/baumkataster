@@ -1,0 +1,21 @@
+# Use with compose.yaml after testing the exact GHCR image.
+x-logging: &bounded-logs
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  database:
+    logging: *bounded-logs
+
+  backend:
+    image: ghcr.io/paulchen/baumkataster-backend@${BACKEND_DIGEST:?Set BACKEND_DIGEST to the tested sha256 digest}
+    logging: *bounded-logs
+    environment:
+      SPRINGDOC_API_DOCS_ENABLED: "false"
+      SPRINGDOC_SWAGGER_UI_ENABLED: "false"
+      IMPORT_INITIAL_ENABLED: ${IMPORT_INITIAL_ENABLED:-false}
+      IMPORT_HEALTH_ENABLED: "true"
+      IMPORT_CRON: "0 9 10 4 * *"
+      IMPORT_TIMEZONE: Europe/Vienna

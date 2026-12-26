@@ -23,6 +23,13 @@ repository. No device, map key, signing secret or live import is required.
 Find the APK under `app/build/outputs/apk/debug/` and reports under
 `app/build/reports/`.
 
+## Choose the debug service
+
+Normal debug builds use `https://android.rueckgr.at/baumkataster/api/v1/`.
+An adb tunnel alone does not redirect HTTPS requests. To use the local
+backend, build with `-PregistryLocal=true` as below. Reinstall without
+the flag to return to the hosted service.
+
 ## Run against the local service
 
 Start the [local backend](../README.md#start-locally) on port 8080. With
@@ -30,7 +37,7 @@ one emulator or a USB device connected, run from this directory
 
 ```sh
 adb reverse tcp:8080 tcp:8080
-./gradlew :app:installDebug
+./gradlew -PregistryLocal=true :app:installDebug
 adb shell am start -n at.rueckgr.android.baumkatasterwien.debug/at.rueckgr.android.baumkatasterwien.MainActivity
 ```
 
@@ -56,7 +63,9 @@ To exercise all four routes on the host without an emulator, run
 TEST_LOCAL_REGISTRY=true ./gradlew :app:testDebugUnitTest
 ```
 
-This also runs two optional tests against the debug URL. The HTTP test
+For this invocation, `TEST_LOCAL_REGISTRY=true` selects
+`http://127.0.0.1:8080/api/v1/` for debug and enables two optional tests
+against the host service. Neither test needs adb. The HTTP test
 expects the four default municipalities, at least one completed import
 and a populated example viewport for each imported city. The Robolectric
 Compose test checks the four cities and restores saved UI state with
@@ -78,7 +87,7 @@ the source information open. Both tests are excluded from normal Gradle runs.
 - The Compose launcher replaces the old map activity. Its Google Maps
   dependency, metadata and key resources were removed together. No key was
   revoked. M5 uses native map layers for tree markers.
-  M5 adds optional foreground location for recentering. The debug build uses the
+  M5 adds optional foreground location for recentering. Local debug builds use the
   loopback tunnel. API 23 lacks per-domain cleartext policy, so the manifest
   exception there is debug-wide. API 24+ limits it to 127.0.0.1. HTTP
   redirects are disabled.
@@ -91,7 +100,7 @@ the source information open. Both tests are excluded from normal Gradle runs.
 
 ## Release configuration
 
-Release builds require an explicit HTTPS base URL ending in `/api/v1/`.
+Release builds require an explicit HTTPS base URL with path `/api/v1/` or `/baumkataster/api/v1/`.
 There is no production default. To check **unsigned packaging only** with
 a deliberately non-resolving hostname, run
 

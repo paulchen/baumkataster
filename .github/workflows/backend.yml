@@ -28,6 +28,9 @@ jobs:
             backend/gradle/libs.versions.toml
             backend/gradle/wrapper/gradle-wrapper.properties
 
+      - name: Test deployment checks
+        run: python3 -B -m unittest discover -s deployment
+
       - name: Build and run PostGIS integration tests
         working-directory: backend
         run: ./gradlew --no-daemon clean build
